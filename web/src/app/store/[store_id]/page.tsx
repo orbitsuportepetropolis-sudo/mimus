@@ -1365,10 +1365,10 @@ export default function StorefrontPage() {
             className="flex items-center gap-3 flex-shrink-0 text-left group"
           >
             {logoUrl ? (
-              <div className="flex items-center gap-3">
-                <img src={logoUrl} alt={storeName} className="h-10 md:h-11 max-w-[140px] object-contain" />
-                <div className="hidden sm:block h-6 w-px bg-slate-200 dark:bg-zinc-800" />
-                <h1 className="hidden sm:block text-sm md:text-base font-black uppercase tracking-tight text-slate-900 dark:text-white leading-none">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <img src={logoUrl} alt={storeName} className="h-9 sm:h-10 md:h-11 max-w-[110px] sm:max-w-[140px] object-contain flex-shrink-0" />
+                <div className="h-6 w-px bg-slate-200 dark:bg-zinc-800 flex-shrink-0" />
+                <h1 className="text-sm md:text-base font-black uppercase tracking-tight text-slate-900 dark:text-white leading-none truncate">
                   {storeName}
                 </h1>
               </div>
