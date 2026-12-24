@@ -1557,7 +1557,8 @@ export default function StorefrontPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
+                          const target = document.getElementById('launch-products') || document.getElementById('products-catalog')
+                          target?.scrollIntoView({ behavior: 'smooth' })
                         }}
                         className="inline-flex items-center gap-2 bg-white text-slate-900 hover:bg-slate-100 text-xs font-black tracking-wider uppercase px-7 py-3.5 rounded-full shadow-lg hover:scale-[1.03] active:scale-95 transition-all"
                       >
@@ -1767,7 +1768,7 @@ export default function StorefrontPage() {
 
         {/* Novidades e Lançamentos */}
         {launchProducts.length > 0 && (
-          <div className="space-y-4">
+          <div id="launch-products" className="space-y-4 scroll-mt-28">
             <div className="flex items-center justify-between border-b border-pink-100/40 pb-2">
               <h2 className="text-sm font-extrabold text-slate-800 dark:text-white flex items-center gap-2 uppercase tracking-wide">
                 <Sparkles className="w-4.5 h-4.5 text-amber-500" />
