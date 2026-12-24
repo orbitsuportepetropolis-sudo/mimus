@@ -18,7 +18,10 @@ import {
   Eye,
   EyeOff,
   History,
-  Boxes
+  Boxes,
+  Copy,
+  Check,
+  ExternalLink
 } from 'lucide-react'
 import StockInventoryTab from '@/components/stock-inventory-tab'
 import { hasProAccess } from '@/lib/permissions'
@@ -39,6 +42,19 @@ interface Product {
   description: string | null
   promotional_price?: number | null
   has_free_shipping?: boolean
+  weight?: number | null
+  width?: number | null
+  height?: number | null
+  length?: number | null
+  slug?: string | null
+  product_status?: 'active' | 'draft' | 'inactive' | string | null
+  anvisa_registration?: string | null
+  attributes?: {
+    edition?: string
+    finish?: string
+    warranty?: string
+    [key: string]: any
+  } | null
   images?: string[] | null
   variations?: { name: string; options: any[] }[] | null
   visible_in_storefront?: boolean
@@ -157,6 +173,8 @@ export default function ProductsPage() {
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [brandFilter, setBrandFilter] = useState('all')
   const [alertFilter, setAlertFilter] = useState('all') // 'low_stock', 'expiring', 'all'
+  const [statusTab, setStatusTab] = useState<'all' | 'active' | 'draft' | 'inactive' | 'out_of_stock'>('all')
+  const [copiedProductId, setCopiedProductId] = useState<string | null>(null)
 
   // Form State
   const [formName, setFormName] = useState('')
@@ -172,12 +190,21 @@ export default function ProductsPage() {
   const [formDescription, setFormDescription] = useState('')
   const [formPromotionalDiscount, setFormPromotionalDiscount] = useState('')
   const [formHasFreeShipping, setFormHasFreeShipping] = useState(false)
+  const [formWeight, setFormWeight] = useState('')
+  const [formWidth, setFormWidth] = useState('')
+  const [formHeight, setFormHeight] = useState('')
+  const [formLength, setFormLength] = useState('')
+  const [formAnvisa, setFormAnvisa] = useState('')
+  const [formEdition, setFormEdition] = useState('')
+  const [formFinish, setFormFinish] = useState('')
+  const [formWarranty, setFormWarranty] = useState('')
+  const [formProductStatus, setFormProductStatus] = useState<'active' | 'draft' | 'inactive'>('active')
   const [formVisibleInStorefront, setFormVisibleInStorefront] = useState(true)
   const [formIsLaunch, setFormIsLaunch] = useState(false)
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
-  const [imageFiles, setImageFiles] = useState<(File | null)[]>([null, null, null, null, null])
-  const [imagePreviews, setImagePreviews] = useState<(string | null)[]>([null, null, null, null, null])
+  const [imageFiles, setImageFiles] = useState<(File | null)[]>(Array(9).fill(null))
+  const [imagePreviews, setImagePreviews] = useState<(string | null)[]>(Array(9).fill(null))
   const [formVariations, setFormVariations] = useState<{ name: string; options: any[] }[]>([])
   const [currentStoreId, setCurrentStoreId] = useState<string | null>(null)
   const [togglingVisibilityId, setTogglingVisibilityId] = useState<string | null>(null)
@@ -1027,18 +1054,28 @@ export default function ProductsPage() {
         : 0
       setFormPromotionalDiscount(discountPct > 0 ? String(discountPct) : '')
       setFormHasFreeShipping(!!prod.has_free_shipping)
+      setFormWeight(prod.weight != null ? String(Math.round(Number(prod.weight) * 1000)) : '')
+      setFormWidth(prod.width != null ? String(prod.width) : '')
+      setFormHeight(prod.height != null ? String(prod.height) : '')
+      setFormLength(prod.length != null ? String(prod.length) : '')
+      setFormAnvisa(prod.anvisa_registration || '')
+      setFormEdition(prod.attributes?.edition || '')
+      setFormFinish(prod.attributes?.finish || '')
+      setFormWarranty(prod.attributes?.warranty || '')
+      setFormProductStatus((prod.product_status as any) || 'active')
       setFormVisibleInStorefront(prod.visible_in_storefront !== false)
       setFormIsLaunch(!!prod.is_launch)
       
-      const initialPreviews = [null, null, null, null, null] as (string | null)[]
+      const initialPreviews = Array(9).fill(null) as (string | null)[]
       if (prod.images && Array.isArray(prod.images) && prod.images.length > 0) {
         prod.images.forEach((img, idx) => {
-          if (idx < 5) initialPreviews[idx] = img
+          if (idx < 9) initialPreviews[idx] = img
         })
       } else if (prod.image_url) {
         initialPreviews[0] = prod.image_url
       }
       setImagePreviews(initialPreviews)
+      setImageFiles(Array(9).fill(null))
 
       let parsedVariations = [] as any[]
       if (prod.variations) {
@@ -1060,8 +1097,19 @@ export default function ProductsPage() {
       setFormDescription('')
       setFormPromotionalDiscount('')
       setFormHasFreeShipping(false)
+      setFormWeight('')
+      setFormWidth('')
+      setFormHeight('')
+      setFormLength('')
+      setFormAnvisa('')
+      setFormEdition('')
+      setFormFinish('')
+      setFormWarranty('')
+      setFormProductStatus('active')
       setFormVisibleInStorefront(true)
       setFormIsLaunch(false)
+      setImagePreviews(Array(9).fill(null))
+      setImageFiles(Array(9).fill(null))
     }
     setModalOpen(true)
   }
@@ -1101,6 +1149,10 @@ export default function ProductsPage() {
     setFormDescription('')
     setFormPromotionalDiscount('')
     setFormHasFreeShipping(false)
+    setFormWeight('')
+    setFormWidth('')
+    setFormHeight('')
+    setFormLength('')
     setFormVisibleInStorefront(true)
     setFormIsLaunch(false)
 
@@ -1160,8 +1212,8 @@ export default function ProductsPage() {
 
       let finalImages = [...imagePreviews]
 
-      // Upload if new file selected for any slot
-      for (let i = 0; i < 5; i++) {
+      // Upload if new file selected for any slot (up to 9 images)
+      for (let i = 0; i < 9; i++) {
         const file = imageFiles[i]
         if (file) {
           const uploadedUrl = await uploadProductImage(file, store_id)
@@ -1173,6 +1225,11 @@ export default function ProductsPage() {
 
       const cleanedImages = finalImages.filter(Boolean) as string[]
       const finalImageUrl = cleanedImages[0] || null
+
+      const parsedWeightGrams = parseFloat(formWeight)
+      const weightKg = !Number.isNaN(parsedWeightGrams) && parsedWeightGrams > 0
+        ? Number((parsedWeightGrams / 1000).toFixed(3))
+        : null
 
       const productPayload: any = {
         store_id,
@@ -1191,7 +1248,18 @@ export default function ProductsPage() {
             : null
         })(),
         has_free_shipping: formHasFreeShipping,
-        visible_in_storefront: formVisibleInStorefront,
+        weight: weightKg,
+        width: formWidth !== '' ? (parseFloat(formWidth) || null) : null,
+        height: formHeight !== '' ? (parseFloat(formHeight) || null) : null,
+        length: formLength !== '' ? (parseFloat(formLength) || null) : null,
+        anvisa_registration: formAnvisa.trim() || null,
+        product_status: formProductStatus,
+        attributes: {
+          ...(formEdition.trim() ? { edition: formEdition.trim() } : {}),
+          ...(formFinish.trim() ? { finish: formFinish.trim() } : {}),
+          ...(formWarranty.trim() ? { warranty: formWarranty.trim() } : {})
+        },
+        visible_in_storefront: formProductStatus === 'active' ? formVisibleInStorefront : false,
         is_launch: formIsLaunch,
         quantity_in_stock: editingProduct ? (parseInt(formStock) || 0) : 0,
         min_stock_alert: parseInt(formMinStock) || 5,
@@ -1345,14 +1413,34 @@ export default function ProductsPage() {
     }
   }
 
+  const productStatusCounts = {
+    all: products.length,
+    active: products.filter(p => (p.product_status || 'active') === 'active' && p.visible_in_storefront !== false).length,
+    draft: products.filter(p => p.product_status === 'draft').length,
+    inactive: products.filter(p => p.product_status === 'inactive' || p.visible_in_storefront === false).length,
+    out_of_stock: products.filter(p => p.quantity_in_stock <= 0).length
+  }
+
   // Filter products list
   const filteredProducts = products.filter(p => {
     const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) || 
       (p.sku && p.sku.toLowerCase().includes(search.toLowerCase())) ||
-      (p.barcode && p.barcode.includes(search))
+      (p.barcode && p.barcode.includes(search)) ||
+      p.id.toLowerCase().includes(search.toLowerCase())
 
     const matchesCategory = categoryFilter === 'all' || p.category === categoryFilter
     const matchesBrand = brandFilter === 'all' || p.brand === brandFilter
+
+    let matchesStatusTab = true
+    if (statusTab === 'active') {
+      matchesStatusTab = (p.product_status || 'active') === 'active' && p.visible_in_storefront !== false
+    } else if (statusTab === 'draft') {
+      matchesStatusTab = p.product_status === 'draft'
+    } else if (statusTab === 'inactive') {
+      matchesStatusTab = p.product_status === 'inactive' || p.visible_in_storefront === false
+    } else if (statusTab === 'out_of_stock') {
+      matchesStatusTab = p.quantity_in_stock <= 0
+    }
 
     let matchesAlert = true
     if (alertFilter === 'low_stock') {
@@ -1368,7 +1456,7 @@ export default function ProductsPage() {
       }
     }
 
-    return matchesSearch && matchesCategory && matchesBrand && matchesAlert
+    return matchesSearch && matchesCategory && matchesBrand && matchesStatusTab && matchesAlert
   })
 
   return (
@@ -1450,8 +1538,43 @@ export default function ProductsPage() {
       {/* Conditional rendering based on activeTab */}
       {activeTab === 'list' && (
         <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Status Tabs (TikTok Shop Seller Center Style) */}
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-100 dark:border-zinc-800/80 shadow-sm overflow-hidden">
+            <div className="flex items-center gap-1 overflow-x-auto px-4 pt-2 border-b border-slate-100 dark:border-zinc-800">
+              {([
+                { id: 'all', label: 'Todos', count: productStatusCounts.all },
+                { id: 'active', label: 'Ativo', count: productStatusCounts.active },
+                { id: 'draft', label: 'Rascunhos', count: productStatusCounts.draft },
+                { id: 'inactive', label: 'Desativado', count: productStatusCounts.inactive },
+                { id: 'out_of_stock', label: 'Esgotados', count: productStatusCounts.out_of_stock }
+              ] as const).map((tab) => {
+                const isSel = statusTab === tab.id
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setStatusTab(tab.id)}
+                    className={`px-3.5 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
+                      isSel
+                        ? 'border-teal-600 text-teal-700 dark:text-teal-400'
+                        : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-zinc-400'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                      isSel
+                        ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300'
+                        : 'bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-400'
+                    }`}>
+                      {tab.count}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
           {/* Filter and Search Bar */}
-          <div className="bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-slate-100 dark:border-zinc-800/80 shadow-sm space-y-4">
+          <div className="p-4 space-y-4">
             <div className="flex flex-col md:flex-row gap-4">
               <div className="relative flex-1">
                 <Search className="absolute left-3.5 top-3 w-4 h-4 text-slate-400 dark:text-zinc-500" />
@@ -1507,6 +1630,7 @@ export default function ProductsPage() {
               </div>
             </div>
           </div>
+          </div>
 
           {/* Products Table/Grid */}
           {loading ? (
@@ -1558,8 +1682,43 @@ export default function ProductsPage() {
                             </div>
                             <div>
                               <h4 className="font-bold text-slate-700 dark:text-zinc-200">{p.name}</h4>
-                              <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono">{p.sku || 'Sem SKU'}</span>
+                              <div className="flex items-center gap-2 text-[10px] text-slate-400 dark:text-zinc-500 font-mono mt-0.5">
+                                <span>ID: {p.id.slice(0, 8)}</span>
+                                {p.sku && <span>• SKU: {p.sku}</span>}
+                                {currentStoreId && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const url = `${window.location.origin}/store/${currentStoreId}/product/${p.id}`
+                                        navigator.clipboard.writeText(url)
+                                        setCopiedProductId(p.id)
+                                        setTimeout(() => setCopiedProductId(null), 2000)
+                                      }}
+                                      className="inline-flex items-center gap-0.5 text-teal-600 hover:text-teal-500 font-sans font-bold"
+                                      title="Copiar link da página do produto"
+                                    >
+                                      {copiedProductId === p.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                                      <span>{copiedProductId === p.id ? 'Copiado!' : 'Link'}</span>
+                                    </button>
+                                    <a
+                                      href={`/store/${currentStoreId}/product/${p.id}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center text-slate-400 hover:text-rose-500"
+                                      title="Abrir página do produto"
+                                    >
+                                      <ExternalLink className="w-3 h-3" />
+                                    </a>
+                                  </>
+                                )}
+                              </div>
                               <div className="flex flex-wrap gap-1 mt-1">
+                                {p.product_status === 'draft' && (
+                                  <span className="text-[8px] font-black uppercase tracking-wider bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">
+                                    Rascunho
+                                  </span>
+                                )}
                                 {p.is_launch && (
                                   <span className="text-[8px] font-black uppercase tracking-wider bg-amber-500 text-white px-1.5 py-0.5 rounded shadow-sm">
                                     Lançamento 🚀
@@ -2166,40 +2325,68 @@ export default function ProductsPage() {
         </div>
       )}
 
-      {/* Add / Edit Modal */}
+      {/* Add / Edit Modal (TikTok Shop Seller Center Layout with Live Preview) */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 rounded-2xl w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 rounded-2xl w-full max-w-5xl shadow-2xl max-h-[92vh] overflow-y-auto p-6 space-y-5">
             
-            <div className="flex items-center justify-between border-b border-slate-50 dark:border-zinc-800 pb-3">
-              <h3 className="text-base font-bold text-slate-800 dark:text-white">
-                {editingProduct ? 'Editar Produto' : 'Cadastrar Novo Produto'}
-              </h3>
-              <button 
-                onClick={() => setModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:bg-slate-50 dark:hover:bg-zinc-800"
-              >
-                <X className="w-5 h-5" />
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-zinc-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <h3 className="text-base font-extrabold text-slate-800 dark:text-white">
+                  {editingProduct ? editingProduct.name : 'Cadastrar Novo Produto'}
+                </h3>
+                <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                  formProductStatus === 'draft'
+                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                    : formProductStatus === 'inactive'
+                      ? 'bg-slate-100 text-slate-500 border border-slate-200'
+                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                }`}>
+                  {formProductStatus === 'draft' ? 'Rascunho' : formProductStatus === 'inactive' ? 'Desativado' : 'Ativo'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {editingProduct && currentStoreId && (
+                  <a
+                    href={`/store/${currentStoreId}/product/${editingProduct.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 text-[11px] font-bold text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/30 flex items-center gap-1"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> Ver página do produto
+                  </a>
+                )}
+                <button 
+                  onClick={() => setModalOpen(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             {formError && (
-              <div className="p-3 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-xs font-semibold rounded-xl border border-rose-100 dark:border-rose-900/30">
+              <div className="p-3 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-xs font-semibold rounded-xl border border-rose-100 dark:border-rose-900/30 whitespace-pre-line">
                 {formError}
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs font-medium">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <form onSubmit={handleSubmit} className="lg:col-span-8 space-y-4 text-xs font-medium">
               
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
-                  <label className="block text-slate-400 dark:text-zinc-500 mb-1">Nome do Produto *</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-slate-400 dark:text-zinc-500">Nome do Produto *</label>
+                    <span className="text-[10px] text-slate-400 font-mono">{formName.length}/300</span>
+                  </div>
                   <input
                     type="text"
                     required
+                    maxLength={300}
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
-                    placeholder="Ex: Corretivo Liquido BT"
+                    placeholder="Ex: Lip Gloss Blind Jummy Box Com Chaveiro De Ursinho Surpresa"
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 focus:outline-none focus:ring-2 focus:ring-rose-500"
                   />
                 </div>
@@ -2330,6 +2517,114 @@ export default function ProductsPage() {
                   </div>
                 </div>
 
+                <div className="col-span-2 space-y-2.5 bg-slate-50 dark:bg-zinc-950/40 p-3 rounded-xl border border-slate-100 dark:border-zinc-800/80">
+                  <div className="flex items-center justify-between">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                      Envio · Peso (g) e Dimensões do Pacote (cm)
+                    </span>
+                    <span className="text-[9px] text-slate-400">Usado no cálculo do Melhor Envio</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div>
+                      <label className="block text-[10px] text-slate-400 dark:text-zinc-500 mb-1">Peso (gramas)</label>
+                      <input
+                        type="number"
+                        step="1"
+                        min="0"
+                        placeholder="80"
+                        value={formWeight}
+                        onChange={(e) => setFormWeight(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-slate-400 dark:text-zinc-500 mb-1">Comprim. (cm)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        placeholder="12"
+                        value={formLength}
+                        onChange={(e) => setFormLength(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-slate-400 dark:text-zinc-500 mb-1">Largura (cm)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        placeholder="8"
+                        value={formWidth}
+                        onChange={(e) => setFormWidth(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-slate-400 dark:text-zinc-500 mb-1">Altura (cm)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        placeholder="5"
+                        value={formHeight}
+                        onChange={(e) => setFormHeight(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Atributos & Conformidade (ANVISA) */}
+                <div className="col-span-2 space-y-2.5 bg-slate-50 dark:bg-zinc-950/40 p-3 rounded-xl border border-slate-100 dark:border-zinc-800/80">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                    Atributos & Conformidade do Produto
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[10px] text-slate-400 dark:text-zinc-500 mb-1">Edição</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: Edição Limitada / Coleção Surpresa"
+                        value={formEdition}
+                        onChange={(e) => setFormEdition(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-slate-400 dark:text-zinc-500 mb-1">Acabamento da Maquiagem</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: Brilhante / Matte / Glossy"
+                        value={formFinish}
+                        onChange={(e) => setFormFinish(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-slate-400 dark:text-zinc-500 mb-1">Garantia do Vendedor</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: 7 dias"
+                        value={formWarranty}
+                        onChange={(e) => setFormWarranty(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-slate-400 dark:text-zinc-500 mb-1">Número de Registro da ANVISA</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: 25351.000000/2026-00"
+                        value={formAnvisa}
+                        onChange={(e) => setFormAnvisa(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-slate-400 dark:text-zinc-500 mb-1">Quantidade em Estoque *</label>
                   <input
@@ -2374,30 +2669,39 @@ export default function ProductsPage() {
                   />
                 </div>
 
-                {/* Galeria de Fotos (Até 5) */}
+                {/* Galeria de Fotos (Até 9) */}
                 <div className="col-span-2 space-y-3 border-t border-slate-100 dark:border-zinc-800/50 pt-4">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Fotos do Produto (Até 5)</label>
-                  <p className="text-[10px] text-slate-400 dark:text-zinc-500">A primeira foto será a principal. Formatos aceitos: PNG, JPG, JPEG.</p>
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Imagens do Produto (Até 9)</label>
+                    <span className="text-[10px] text-slate-400">Recomendado: 600 × 600 px · JPG/PNG</span>
+                  </div>
                   
-                  <div className="grid grid-cols-5 gap-3">
-                    {[0, 1, 2, 3, 4].map((index) => (
-                      <div key={index} className="flex flex-col items-center gap-1.5">
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                    {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((index) => (
+                      <div key={index} className="flex flex-col items-center gap-1">
                         <div className="relative aspect-square w-full rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 flex items-center justify-center overflow-hidden group shadow-sm">
                           {imagePreviews[index] ? (
                             <>
                               <img src={imagePreviews[index]!} alt={`Preview ${index + 1}`} className="w-full h-full object-cover" />
+                              {index === 0 && (
+                                <span className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[8px] font-bold text-center py-0.5">
+                                  Imagem principal
+                                </span>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => handleRemoveSlotImage(index)}
                                 className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-150 shadow-md"
                               >
-                                <X className="w-3.5 h-3.5" />
+                                <X className="w-3 h-3" />
                               </button>
                             </>
                           ) : (
                             <label className="w-full h-full flex flex-col items-center justify-center cursor-pointer hover:bg-slate-100/50 dark:hover:bg-zinc-900/50 transition-colors">
-                              <Upload className="w-5 h-5 text-slate-300 dark:text-zinc-700" />
-                              <span className="text-[9px] text-slate-400 dark:text-zinc-550 mt-1 font-semibold">Upload</span>
+                              <Upload className="w-4 h-4 text-slate-300 dark:text-zinc-700" />
+                              <span className="text-[9px] text-slate-400 dark:text-zinc-550 mt-0.5 font-semibold">
+                                {index === 0 ? 'Principal' : `Foto ${index + 1}`}
+                              </span>
                               <input
                                 type="file"
                                 accept="image/*"
@@ -2407,9 +2711,6 @@ export default function ProductsPage() {
                             </label>
                           )}
                         </div>
-                        <span className="text-[9px] font-semibold text-slate-400 dark:text-zinc-500">
-                          {index === 0 ? 'Principal *' : `Foto ${index + 1}`}
-                        </span>
                       </div>
                     ))}
                   </div>
@@ -2569,7 +2870,7 @@ export default function ProductsPage() {
 
               </div>
 
-              <div className="flex justify-end gap-3 pt-3 border-t border-slate-50 dark:border-zinc-800">
+              <div className="flex flex-wrap justify-end gap-2.5 pt-3 border-t border-slate-50 dark:border-zinc-800">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
@@ -2580,14 +2881,75 @@ export default function ProductsPage() {
                 <button
                   type="submit"
                   disabled={formLoading}
-                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-1.5"
+                  onClick={() => setFormProductStatus('draft')}
+                  className="px-4 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 font-bold hover:bg-amber-100 transition-colors"
                 >
-                  {formLoading && <Loader2 className="w-4.5 h-4.5 animate-spin" />}
-                  Salvar Produto
+                  Salvar como rascunho
+                </button>
+                <button
+                  type="submit"
+                  disabled={formLoading}
+                  onClick={() => setFormProductStatus('active')}
+                  className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold flex items-center gap-1.5 shadow-sm"
+                >
+                  {formLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {editingProduct ? 'Atualizar Produto' : 'Publicar Produto'}
                 </button>
               </div>
-
             </form>
+
+            {/* Right Column: Live Mobile Preview (TikTok Shop Style) */}
+            <div className="hidden lg:block lg:col-span-4 sticky top-0 space-y-3">
+              <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400">
+                Pré-visualização da Página do Produto
+              </span>
+              <div className="rounded-3xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 overflow-hidden shadow-md">
+                <div className="aspect-square bg-white dark:bg-zinc-900 flex items-center justify-center overflow-hidden relative">
+                  {imagePreviews.find(Boolean) ? (
+                    <img
+                      src={imagePreviews.find(Boolean)!}
+                      alt="Preview"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="text-center text-slate-300 space-y-1">
+                      <ImageIcon className="w-10 h-10 mx-auto" />
+                      <span className="block text-[10px] font-bold">Imagem principal</span>
+                    </div>
+                  )}
+                </div>
+                <div className="p-4 space-y-2.5 bg-white dark:bg-zinc-900">
+                  <div className="text-lg font-black text-slate-900 dark:text-white">
+                    R$ {(parseFloat(formSalePrice) || 0).toFixed(2)}
+                  </div>
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-zinc-100 leading-snug line-clamp-2">
+                    {formName || 'Nome do produto aparecerá aqui'}
+                  </h4>
+                  {(formBrand || formCategory) && (
+                    <p className="text-[10px] text-slate-400">
+                      {[formBrand, formCategory].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                  {(formEdition || formFinish || formWarranty || formAnvisa) && (
+                    <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 space-y-1 text-[10px] text-slate-500">
+                      {formEdition && <p><strong>Edição:</strong> {formEdition}</p>}
+                      {formFinish && <p><strong>Acabamento:</strong> {formFinish}</p>}
+                      {formWarranty && <p><strong>Garantia:</strong> {formWarranty}</p>}
+                      {formAnvisa && <p><strong>ANVISA:</strong> {formAnvisa}</p>}
+                    </div>
+                  )}
+                  <div className="pt-2 border-t border-slate-100 dark:border-zinc-800">
+                    <span className="block text-[10px] font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Sobre este produto
+                    </span>
+                    <p className="text-[10px] text-slate-500 dark:text-zinc-400 line-clamp-5 whitespace-pre-line">
+                      {formDescription || 'A descrição detalhada do produto aparecerá aqui...'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            </div>
           </div>
         </div>
       )}

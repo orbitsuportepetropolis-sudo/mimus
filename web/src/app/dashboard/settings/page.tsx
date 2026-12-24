@@ -21,9 +21,12 @@ import {
   Copy,
   ExternalLink,
   Check,
-  Ticket
+  Ticket,
+  Truck,
+  CreditCard
 } from 'lucide-react'
 import { hasProAccess } from '@/lib/permissions'
+import { formatPostalCode, sanitizePostalCode } from '@/lib/shipping'
 
 const GOOGLE_FONTS = [
   { name: 'Inter', value: 'Inter', type: 'sans-serif' },
@@ -66,6 +69,21 @@ export default function SettingsPage() {
   const [whatsapp, setWhatsapp] = useState('')
   const [origin, setOrigin] = useState('')
   const [copiedLink, setCopiedLink] = useState(false)
+
+  // Shipping & Melhor Envio States
+  const [originPostalCode, setOriginPostalCode] = useState('')
+  const [freeShippingActive, setFreeShippingActive] = useState(false)
+  const [freeShippingMinValue, setFreeShippingMinValue] = useState('0')
+  const [melhorEnvioToken, setMelhorEnvioToken] = useState('')
+  const [melhorEnvioSandbox, setMelhorEnvioSandbox] = useState(false)
+  const [melhorEnvioServices, setMelhorEnvioServices] = useState('')
+  const [autoGenerateLabel, setAutoGenerateLabel] = useState(true)
+
+  // Storefront Checkout Gateway (Asaas / Mercado Pago)
+  const [checkoutProvider, setCheckoutProvider] = useState<'whatsapp' | 'asaas' | 'mercadopago'>('whatsapp')
+  const [checkoutApiKey, setCheckoutApiKey] = useState('')
+  const [checkoutSandbox, setCheckoutSandbox] = useState(false)
+  const [copiedWebhook, setCopiedWebhook] = useState(false)
 
 interface BannerConfig {
   title: string
@@ -138,6 +156,33 @@ interface BannerConfig {
           setWhatsapp(storefront.credentials.whatsapp)
         }
 
+        // Load Melhor Envio integration (optional per-store token)
+        const { data: melhorEnvio } = await supabase
+          .from('integrations')
+          .select('*')
+          .eq('store_id', profile.store_id)
+          .eq('provider', 'melhor_envio')
+          .maybeSingle()
+
+        if (melhorEnvio?.credentials) {
+          setMelhorEnvioToken(melhorEnvio.credentials.token || '')
+          setMelhorEnvioSandbox(!!melhorEnvio.credentials.sandbox)
+          setMelhorEnvioServices(melhorEnvio.credentials.services || '')
+        }
+
+        // Load Storefront Payment Gateway (Asaas / Mercado Pago)
+        const { data: paymentGw } = await supabase
+          .from('integrations')
+          .select('*')
+          .eq('store_id', profile.store_id)
+          .eq('provider', 'storefront_payment')
+          .maybeSingle()
+
+        if (paymentGw?.credentials) {
+          setCheckoutApiKey(paymentGw.credentials.api_key || '')
+          setCheckoutSandbox(!!paymentGw.credentials.sandbox)
+        }
+
         const { data: store } = await supabase
           .from('stores')
           .select('*')
@@ -158,6 +203,11 @@ interface BannerConfig {
           setCouponFirstPurchaseActive(!!store.coupon_first_purchase_active)
           setCouponFirstPurchaseCode(store.coupon_first_purchase_code || 'BEMVINDA')
           setCouponFirstPurchasePct(String(store.coupon_first_purchase_pct ?? '10'))
+          setOriginPostalCode(store.origin_postal_code ? formatPostalCode(store.origin_postal_code) : '')
+          setFreeShippingActive(!!store.free_shipping_active)
+          setFreeShippingMinValue(String(store.free_shipping_min_value ?? '0'))
+          setAutoGenerateLabel(store.auto_generate_label !== false)
+          setCheckoutProvider((store.checkout_provider as any) || 'whatsapp')
 
           // Check subscriptions table (source of truth for billing & courtesy)
           let subPlan: string | null = null
@@ -395,19 +445,24 @@ interface BannerConfig {
           cnpj: cnpj || null,
           coupon_first_purchase_active: couponFirstPurchaseActive,
           coupon_first_purchase_code: couponFirstPurchaseCode,
-          coupon_first_purchase_pct: parseFloat(couponFirstPurchasePct) || 0
+          coupon_first_purchase_pct: parseFloat(couponFirstPurchasePct) || 0,
+          origin_postal_code: sanitizePostalCode(originPostalCode) || null,
+          free_shipping_active: freeShippingActive,
+          free_shipping_min_value: Math.max(0, parseFloat(freeShippingMinValue) || 0),
+          auto_generate_label: autoGenerateLabel,
+          checkout_provider: checkoutProvider
         })
         .eq('id', storeId)
 
       if (error) {
         // If it's a DDL missing column error, notify the user gracefully but save the rest
         if (error.code === '42703') {
-          throw new Error('Colunas necessárias não existem no banco de dados. Por favor, execute a seguinte query no SQL Editor do Supabase:\n\nALTER TABLE public.stores ADD COLUMN IF NOT EXISTS company_name text;\nALTER TABLE public.stores ADD COLUMN IF NOT EXISTS cnpj text;\nALTER TABLE public.stores ADD COLUMN IF NOT EXISTS coupon_first_purchase_active boolean NOT NULL DEFAULT false;\nALTER TABLE public.stores ADD COLUMN IF NOT EXISTS coupon_first_purchase_code text NOT NULL DEFAULT \'BEMVINDA\';\nALTER TABLE public.stores ADD COLUMN IF NOT EXISTS coupon_first_purchase_pct numeric NOT NULL DEFAULT 10;')
+          throw new Error('Colunas necessárias não existem no banco de dados. Execute as migrações 20261223_add_melhor_envio_shipping.sql e 20261223_orders_checkout_and_labels.sql no SQL Editor do Supabase.')
         }
         throw error
       }
 
-      // Save storefront WhatsApp in integrations table
+      // Save storefront WhatsApp & Melhor Envio in integrations table
       if (storeId) {
         const { data: current } = await supabase
           .from('integrations')
@@ -432,6 +487,68 @@ interface BannerConfig {
           await supabase
             .from('integrations')
             .insert([storefrontPayload])
+        }
+
+        // Upsert Melhor Envio credentials (optional per-store override)
+        const { data: currentME } = await supabase
+          .from('integrations')
+          .select('id')
+          .eq('store_id', storeId)
+          .eq('provider', 'melhor_envio')
+
+        const trimmedToken = melhorEnvioToken.trim()
+        const mePayload = {
+          store_id: storeId,
+          provider: 'melhor_envio',
+          credentials: {
+            token: trimmedToken,
+            sandbox: melhorEnvioSandbox,
+            services: melhorEnvioServices.trim()
+          },
+          active: Boolean(trimmedToken),
+          updated_at: new Date().toISOString()
+        }
+
+        if (currentME && currentME.length > 0) {
+          await supabase
+            .from('integrations')
+            .update(mePayload)
+            .eq('id', currentME[0].id)
+        } else if (trimmedToken || melhorEnvioServices.trim()) {
+          await supabase
+            .from('integrations')
+            .insert([mePayload])
+        }
+
+        // Upsert Storefront Payment Gateway (Asaas / Mercado Pago)
+        const { data: currentPay } = await supabase
+          .from('integrations')
+          .select('id')
+          .eq('store_id', storeId)
+          .eq('provider', 'storefront_payment')
+
+        const trimmedPayKey = checkoutApiKey.trim()
+        const payPayload = {
+          store_id: storeId,
+          provider: 'storefront_payment',
+          credentials: {
+            provider: checkoutProvider,
+            api_key: trimmedPayKey,
+            sandbox: checkoutSandbox
+          },
+          active: checkoutProvider !== 'whatsapp' && Boolean(trimmedPayKey),
+          updated_at: new Date().toISOString()
+        }
+
+        if (currentPay && currentPay.length > 0) {
+          await supabase
+            .from('integrations')
+            .update(payPayload)
+            .eq('id', currentPay[0].id)
+        } else if (checkoutProvider !== 'whatsapp' || trimmedPayKey) {
+          await supabase
+            .from('integrations')
+            .insert([payPayload])
         }
       }
 
@@ -912,6 +1029,244 @@ interface BannerConfig {
                       className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono text-[11px]"
                     />
                   </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Card 5: Frete & Melhor Envio */}
+          <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-100 dark:border-zinc-800/80 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-slate-50 dark:border-zinc-800/60 gap-2">
+              <h2 className="text-sm font-bold text-slate-700 dark:text-zinc-200 flex items-center gap-2">
+                <Truck className="w-4 h-4 text-rose-500" /> Cálculo de Frete (Melhor Envio) & Frete Grátis
+              </h2>
+              <span className="text-[10px] text-slate-400 font-normal">
+                Calculado automaticamente na sacola da vitrine
+              </span>
+            </div>
+
+            <div className="space-y-4 text-xs font-semibold">
+              {/* CEP de Origem */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-slate-400 dark:text-zinc-500 mb-1">
+                    CEP de Origem da Loja (Remetente)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={9}
+                    placeholder="Ex: 01001-000"
+                    value={originPostalCode}
+                    onChange={(e) => setOriginPostalCode(formatPostalCode(e.target.value))}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono text-[11px]"
+                  />
+                  <p className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1 font-normal">
+                    Necessário para calcular os valores e prazos no Melhor Envio.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 dark:text-zinc-500 mb-1">
+                    Serviços Permitidos (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ex: 1,2,3,4,17 (vazio = todos)"
+                    value={melhorEnvioServices}
+                    onChange={(e) => setMelhorEnvioServices(e.target.value.replace(/[^\d,]/g, ''))}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono text-[11px]"
+                  />
+                  <p className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1 font-normal">
+                    IDs do Melhor Envio separados por vírgula (ex: 1=PAC, 2=SEDEX). Deixe vazio para listar todos.
+                  </p>
+                </div>
+              </div>
+
+              {/* Frete Grátis Toggle */}
+              <div className="p-4 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/15 border border-emerald-100 dark:border-emerald-900/30 space-y-3">
+                <label className="flex items-center gap-2.5 cursor-pointer select-none text-slate-700 dark:text-zinc-200">
+                  <input
+                    type="checkbox"
+                    checked={freeShippingActive}
+                    onChange={(e) => setFreeShippingActive(e.target.checked)}
+                    className="w-4 h-4 text-emerald-600 border-slate-200 rounded focus:ring-emerald-500 cursor-pointer"
+                  />
+                  <div>
+                    <span className="block font-bold">Ativar Frete Grátis na Loja</span>
+                    <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-normal">
+                      Quando ativo, a cliente não paga frete (ou ganha frete grátis a partir do valor mínimo abaixo).
+                    </span>
+                  </div>
+                </label>
+
+                {freeShippingActive && (
+                  <div className="pt-2 border-t border-emerald-100 dark:border-emerald-900/30 animate-in fade-in duration-150">
+                    <label className="block text-slate-500 dark:text-zinc-400 mb-1">
+                      Valor Mínimo do Pedido para Frete Grátis (R$)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      placeholder="0.00"
+                      value={freeShippingMinValue}
+                      onChange={(e) => setFreeShippingMinValue(e.target.value)}
+                      className="w-full md:w-64 px-3 py-2 rounded-lg border border-emerald-200 dark:border-emerald-900/40 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-[11px]"
+                    />
+                    <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-1 font-normal">
+                      Deixe <strong>0</strong> para oferecer frete grátis em todos os pedidos sem valor mínimo.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Token Próprio Melhor Envio (Opcional - Modo Híbrido) */}
+              <div className="p-4 rounded-xl bg-slate-50/70 dark:bg-zinc-950/40 border border-slate-200/70 dark:border-zinc-800 space-y-3">
+                <div>
+                  <label className="block text-slate-600 dark:text-zinc-300 mb-1">
+                    Token da API do Melhor Envio (Opcional)
+                  </label>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Cole aqui seu token pessoal do Melhor Envio (deixe vazio para usar o padrão da plataforma)"
+                    value={melhorEnvioToken}
+                    onChange={(e) => setMelhorEnvioToken(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono text-[11px]"
+                  />
+                  <p className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1 font-normal">
+                    Modo híbrido: se você não preencher, o Mimus usa automaticamente o token global configurado na plataforma.
+                  </p>
+                </div>
+
+                {melhorEnvioToken.trim() && (
+                  <label className="flex items-center gap-2 cursor-pointer select-none text-slate-600 dark:text-zinc-300 text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={melhorEnvioSandbox}
+                      onChange={(e) => setMelhorEnvioSandbox(e.target.checked)}
+                      className="w-3.5 h-3.5 text-rose-600 border-slate-200 rounded focus:ring-rose-500 cursor-pointer"
+                    />
+                    <span>Usar ambiente de testes (Sandbox do Melhor Envio)</span>
+                  </label>
+                )}
+
+                <label className="flex items-center gap-2 cursor-pointer select-none text-slate-600 dark:text-zinc-300 text-[11px] pt-2 border-t border-slate-200/70 dark:border-zinc-800">
+                  <input
+                    type="checkbox"
+                    checked={autoGenerateLabel}
+                    onChange={(e) => setAutoGenerateLabel(e.target.checked)}
+                    className="w-3.5 h-3.5 text-rose-600 border-slate-200 rounded focus:ring-rose-500 cursor-pointer"
+                  />
+                  <span>Gerar etiqueta automaticamente na Melhor Envio assim que o pagamento do pedido for confirmado</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 6: Checkout Online da Vitrine (Asaas / Mercado Pago) */}
+          <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-100 dark:border-zinc-800/80 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-slate-50 dark:border-zinc-800/60 gap-2">
+              <h2 className="text-sm font-bold text-slate-700 dark:text-zinc-200 flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-rose-500" /> Checkout Online da Vitrine (Asaas / Mercado Pago)
+              </h2>
+              <span className="text-[10px] text-slate-400 font-normal">
+                Receba PIX e Cartão direto na sua conta
+              </span>
+            </div>
+
+            <div className="space-y-4 text-xs font-semibold">
+              <div>
+                <label className="block text-slate-400 dark:text-zinc-500 mb-2">
+                  Como suas clientes vão pagar na sacola?
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {[
+                    { value: 'whatsapp', label: 'Apenas WhatsApp', desc: 'Combinar pagamento no chat' },
+                    { value: 'asaas', label: 'Asaas', desc: 'PIX QR Code + Cartão' },
+                    { value: 'mercadopago', label: 'Mercado Pago', desc: 'PIX QR Code + Checkout Pro' }
+                  ].map((gw) => {
+                    const isSel = checkoutProvider === gw.value
+                    return (
+                      <button
+                        key={gw.value}
+                        type="button"
+                        onClick={() => setCheckoutProvider(gw.value as any)}
+                        className={`p-3 rounded-xl border text-left transition-all ${
+                          isSel
+                            ? 'border-rose-500 bg-rose-50/50 dark:bg-rose-950/20 text-rose-700 dark:text-rose-300 shadow-sm'
+                            : 'border-slate-200 dark:border-zinc-800 bg-slate-50/40 dark:bg-zinc-950/40 text-slate-600 dark:text-zinc-300 hover:bg-slate-100/60'
+                        }`}
+                      >
+                        <span className="block font-bold text-xs">{gw.label}</span>
+                        <span className="block text-[10px] font-normal opacity-75 mt-0.5">{gw.desc}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {checkoutProvider !== 'whatsapp' && (
+                <div className="space-y-3 p-4 rounded-xl bg-slate-50/70 dark:bg-zinc-950/40 border border-slate-200/70 dark:border-zinc-800 animate-in fade-in duration-150">
+                  <div>
+                    <label className="block text-slate-600 dark:text-zinc-300 mb-1">
+                      {checkoutProvider === 'asaas' ? 'Chave de API do Asaas (API Key) *' : 'Access Token do Mercado Pago *'}
+                    </label>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={checkoutApiKey}
+                      onChange={(e) => setCheckoutApiKey(e.target.value)}
+                      placeholder={
+                        checkoutProvider === 'asaas'
+                          ? 'Ex: $aact_prod_...'
+                          : 'Ex: APP_USR-...'
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono text-[11px]"
+                    />
+                  </div>
+
+                  <label className="flex items-center gap-2 cursor-pointer select-none text-slate-600 dark:text-zinc-300 text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={checkoutSandbox}
+                      onChange={(e) => setCheckoutSandbox(e.target.checked)}
+                      className="w-3.5 h-3.5 text-rose-600 border-slate-200 rounded focus:ring-rose-500 cursor-pointer"
+                    />
+                    <span>Usar ambiente de testes (Sandbox)</span>
+                  </label>
+
+                  {storeId && origin && (
+                    <div className="pt-2 border-t border-slate-200/70 dark:border-zinc-800 space-y-1.5">
+                      <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                        URL do Webhook (para baixa automática e etiqueta):
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          readOnly
+                          value={`${origin.includes('localhost') ? 'https://www.appmimus.com.br' : origin}/api/storefront/webhook?store_id=${storeId}&provider=${checkoutProvider}`}
+                          className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 font-mono text-[10px] text-slate-600 dark:text-zinc-300 select-all"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const webhookBase = origin.includes('localhost') ? 'https://www.appmimus.com.br' : origin
+                            navigator.clipboard.writeText(`${webhookBase}/api/storefront/webhook?store_id=${storeId}&provider=${checkoutProvider}`)
+                            setCopiedWebhook(true)
+                            setTimeout(() => setCopiedWebhook(false), 2000)
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-black text-white text-[10px] font-bold flex items-center gap-1 flex-shrink-0"
+                        >
+                          {copiedWebhook ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                          {copiedWebhook ? 'Copiado' : 'Copiar'}
+                        </button>
+                      </div>
+                      <p className="text-[10px] text-slate-400 font-normal">
+                        Cole esta URL nas configurações de Webhooks do seu painel {checkoutProvider === 'asaas' ? 'Asaas' : 'Mercado Pago'} para confirmar pagamentos automaticamente e gerar a etiqueta.
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

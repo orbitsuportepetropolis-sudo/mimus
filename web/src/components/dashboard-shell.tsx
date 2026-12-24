@@ -25,7 +25,8 @@ import {
   Send,
   MessageSquare,
   Loader2,
-  Ticket
+  Ticket,
+  ClipboardList
 } from 'lucide-react'
 import { hasProAccess } from '@/lib/permissions'
 
@@ -515,6 +516,7 @@ export default function DashboardShell({ children, profile, store, lowStockCount
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     ...(isDev ? [{ name: 'Mimus Work ⚡', href: '/dashboard/work', icon: Sparkles }] : []),
     ...(profile?.role === 'super_admin' ? [{ name: 'Super Admin 👑', href: '/super-admin', icon: Sparkles }] : []),
+    { name: 'Pedidos', href: '/dashboard/orders', icon: ClipboardList },
     { name: 'PDV / Vendas', href: '/dashboard/sales', icon: ShoppingBag },
     { name: 'Produtos', href: '/dashboard/products', icon: Package },
     { name: 'Clientes', href: '/dashboard/customers', icon: Users },

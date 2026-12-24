@@ -118,6 +118,10 @@ export default function SalesPage() {
           status,
           delivery_type,
           delivery_address,
+          shipping_cost,
+          shipping_service,
+          shipping_delivery_time,
+          shipping_postal_code,
           customers(name, phone),
           sale_items(
             id,
@@ -132,7 +136,37 @@ export default function SalesPage() {
         query = query.eq('status', statusFilter)
       }
 
-      const { data, error } = await query.order('created_at', { ascending: false })
+      let { data, error } = await query.order('created_at', { ascending: false })
+
+      // Fallback caso as colunas novas de frete ainda não tenham sido aplicadas no banco
+      if (error && error.code === '42703') {
+        let fallbackQuery = supabase
+          .from('sales')
+          .select(`
+            id,
+            created_at,
+            total_value,
+            discount,
+            payment_method,
+            status,
+            delivery_type,
+            delivery_address,
+            customers(name, phone),
+            sale_items(
+              id,
+              quantity,
+              unit_price,
+              products(name, brand)
+            )
+          `)
+          .eq('store_id', storeId)
+        if (statusFilter !== 'all') {
+          fallbackQuery = fallbackQuery.eq('status', statusFilter)
+        }
+        const fallbackRes = await fallbackQuery.order('created_at', { ascending: false })
+        data = fallbackRes.data as any
+        error = fallbackRes.error
+      }
 
       if (error) throw error
       setSalesHistory(data || [])
@@ -1232,6 +1266,27 @@ export default function SalesPage() {
                       {selectedSaleDetails.delivery_type === 'delivery' ? '🛵 Entrega em Domicílio' : '🏪 Retirar na Loja'}
                     </span>
                   </div>
+                  {selectedSaleDetails.delivery_type === 'delivery' && (selectedSaleDetails.shipping_service || Number(selectedSaleDetails.shipping_cost || 0) > 0) && (
+                    <div className="border-t border-slate-100 dark:border-zinc-800/60 pt-2 flex items-center justify-between gap-2 text-xs">
+                      <div>
+                        <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">Frete Selecionado</span>
+                        <p className="font-bold text-slate-700 dark:text-zinc-200 mt-0.5">
+                          {selectedSaleDetails.shipping_service || 'Envio'}
+                          {selectedSaleDetails.shipping_delivery_time ? ` (até ${selectedSaleDetails.shipping_delivery_time} dias úteis)` : ''}
+                        </p>
+                        {selectedSaleDetails.shipping_postal_code && (
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            CEP: {selectedSaleDetails.shipping_postal_code}
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
+                        {Number(selectedSaleDetails.shipping_cost || 0) > 0
+                          ? `R$ ${Number(selectedSaleDetails.shipping_cost).toFixed(2)}`
+                          : 'GRÁTIS'}
+                      </span>
+                    </div>
+                  )}
                   {selectedSaleDetails.delivery_type === 'delivery' && selectedSaleDetails.delivery_address && (
                     <div className="border-t border-slate-100 dark:border-zinc-800/60 pt-2">
                       <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Endereço de Entrega</span>
