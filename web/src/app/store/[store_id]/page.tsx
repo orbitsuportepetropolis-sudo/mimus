@@ -54,13 +54,6 @@ interface Product {
   variations?: { name: string; options: any[] }[] | null
   visible_in_storefront?: boolean
   is_launch?: boolean
-  attributes?: {
-    collection_tag?: string
-    edition?: string
-    finish?: string
-    warranty?: string
-    [key: string]: any
-  } | null
 }
 
 interface CartItem extends Product {
@@ -111,7 +104,6 @@ export default function StorefrontPage() {
   const [accentColor, setAccentColor] = useState('#1bbc9b')
   const [fontFamily, setFontFamily] = useState('Inter')
   const [onlyOffers, setOnlyOffers] = useState(false)
-  const [selectedCollectionTag, setSelectedCollectionTag] = useState<string | null>(null)
   const [infoModal, setInfoModal] = useState<{ title: string; content: string } | null>(null)
 
   // Campaign Banners States
@@ -606,24 +598,16 @@ export default function StorefrontPage() {
   const activeBanner = banners[activeBannerIndex] || null
   const activeBannerTag = activeBanner ? activeBanner.tag : null
 
-  // Helper to check if a product matches a collection/campaign tag
-  const productMatchesTag = (p: Product, rawTag: string | null) => {
-    if (!rawTag || !rawTag.trim()) return false
-    const tag = rawTag.trim().toLowerCase()
-    const prodCollectionTags = String(p.attributes?.collection_tag || '')
-      .split(',')
-      .map(t => t.trim().toLowerCase())
-      .filter(Boolean)
+  // Filter products by Campaign Tag of the currently active banner
+  const matchesCampaignTag = (p: Product) => {
+    if (!activeBannerTag) return false
+    const tag = activeBannerTag.toLowerCase()
     return (
-      prodCollectionTags.some(t => t === tag || t.includes(tag) || tag.includes(t)) ||
       (p.category && p.category.toLowerCase().includes(tag)) ||
       (p.brand && p.brand.toLowerCase().includes(tag)) ||
       p.name.toLowerCase().includes(tag)
     )
   }
-
-  // Filter products by Campaign Tag of the currently active banner
-  const matchesCampaignTag = (p: Product) => productMatchesTag(p, activeBannerTag)
 
   const campaignProducts = activeBannerTag ? products.filter(matchesCampaignTag) : []
   const launchProducts = products.filter(p => p.is_launch)
@@ -636,8 +620,7 @@ export default function StorefrontPage() {
       (p.category && p.category.toLowerCase().includes(search.toLowerCase()))
     const matchesCategory = selectedCategory ? p.category === selectedCategory : true
     const matchesOffers = onlyOffers ? Boolean(p.promotional_price && p.promotional_price > 0) : true
-    const matchesCollection = selectedCollectionTag ? productMatchesTag(p, selectedCollectionTag) : true
-    return matchesSearch && matchesCategory && matchesOffers && matchesCollection
+    return matchesSearch && matchesCategory && matchesOffers
   })
   const hasAnyOffer = products.some(p => p.promotional_price && p.promotional_price > 0)
 
@@ -1376,7 +1359,6 @@ export default function StorefrontPage() {
             onClick={() => {
               setSelectedCategory(null)
               setOnlyOffers(false)
-              setSelectedCollectionTag(null)
               setSearch('')
               window.scrollTo({ top: 0, behavior: 'smooth' })
             }}
@@ -1490,10 +1472,9 @@ export default function StorefrontPage() {
               onClick={() => {
                 setSelectedCategory(null)
                 setOnlyOffers(false)
-                setSelectedCollectionTag(null)
                 document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
               }}
-              className={`whitespace-nowrap pb-0.5 border-b-2 transition-colors ${selectedCategory === null && !onlyOffers && !selectedCollectionTag
+              className={`whitespace-nowrap pb-0.5 border-b-2 transition-colors ${selectedCategory === null && !onlyOffers
                 ? 'border-[var(--primary-color)] text-[var(--primary-color)]'
                 : 'border-transparent text-slate-600 dark:text-zinc-300 hover:text-[var(--primary-color)]'
                 }`}
@@ -1505,7 +1486,6 @@ export default function StorefrontPage() {
                 type="button"
                 onClick={() => {
                   setSelectedCategory(null)
-                  setSelectedCollectionTag(null)
                   setOnlyOffers(true)
                   document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
                 }}
@@ -1523,11 +1503,10 @@ export default function StorefrontPage() {
                 type="button"
                 onClick={() => {
                   setOnlyOffers(false)
-                  setSelectedCollectionTag(null)
                   setSelectedCategory(cat)
                   document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
                 }}
-                className={`whitespace-nowrap pb-0.5 border-b-2 transition-colors ${selectedCategory === cat && !onlyOffers && !selectedCollectionTag
+                className={`whitespace-nowrap pb-0.5 border-b-2 transition-colors ${selectedCategory === cat && !onlyOffers
                   ? 'border-[var(--primary-color)] text-[var(--primary-color)]'
                   : 'border-transparent text-slate-600 dark:text-zinc-300 hover:text-[var(--primary-color)]'
                   }`}
@@ -1578,12 +1557,6 @@ export default function StorefrontPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          if (banner.tag && banner.tag.trim()) {
-                            setSelectedCategory(null)
-                            setOnlyOffers(false)
-                            setSearch('')
-                            setSelectedCollectionTag(banner.tag.trim())
-                          }
                           document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
                         }}
                         className="inline-flex items-center gap-2 bg-white text-slate-900 hover:bg-slate-100 text-xs font-black tracking-wider uppercase px-7 py-3.5 rounded-full shadow-lg hover:scale-[1.03] active:scale-95 transition-all"
@@ -1911,25 +1884,22 @@ export default function StorefrontPage() {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200/80 dark:border-zinc-800 pb-3">
             <div>
               <h2 className="text-lg md:text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight">
-                {selectedCollectionTag
-                  ? `Coleção: ${selectedCollectionTag} ✨`
-                  : onlyOffers
-                    ? 'Seleção de Ofertas 🔥'
-                    : selectedCategory
-                      ? selectedCategory
-                      : 'Nosso Catálogo'}
+                {onlyOffers
+                  ? 'Seleção de Ofertas 🔥'
+                  : selectedCategory
+                    ? selectedCategory
+                    : 'Nosso Catálogo'}
               </h2>
               <p className="text-xs text-slate-400 dark:text-zinc-500 mt-0.5">
                 {filteredProducts.length} produto{filteredProducts.length === 1 ? '' : 's'} encontrado{filteredProducts.length === 1 ? '' : 's'}
               </p>
             </div>
-            {(selectedCategory || onlyOffers || selectedCollectionTag || search) && (
+            {(selectedCategory || onlyOffers || search) && (
               <button
                 type="button"
                 onClick={() => {
                   setSelectedCategory(null)
                   setOnlyOffers(false)
-                  setSelectedCollectionTag(null)
                   setSearch('')
                 }}
                 className="text-xs font-bold text-[var(--primary-color)] hover:underline w-fit"
@@ -1961,11 +1931,6 @@ export default function StorefrontPage() {
                   >
                     {/* Badges */}
                     <div className="absolute top-3 left-3 z-10 flex flex-col gap-1">
-                      {prod.attributes?.collection_tag && (
-                        <div className="bg-purple-600 text-white text-[8px] font-black tracking-widest px-2.5 py-0.5 rounded-full shadow-sm uppercase">
-                          ✨ {prod.attributes.collection_tag.split(',')[0].trim()}
-                        </div>
-                      )}
                       {discountPct > 0 && (
                         <div className="bg-[var(--primary-color)] text-white text-[9px] font-black tracking-wider px-2.5 py-0.5 rounded-full shadow-sm">
                           -{discountPct}%

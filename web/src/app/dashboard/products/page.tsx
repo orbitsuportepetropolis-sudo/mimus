@@ -50,7 +50,6 @@ interface Product {
   product_status?: 'active' | 'draft' | 'inactive' | string | null
   anvisa_registration?: string | null
   attributes?: {
-    collection_tag?: string
     edition?: string
     finish?: string
     warranty?: string
@@ -196,7 +195,6 @@ export default function ProductsPage() {
   const [formHeight, setFormHeight] = useState('')
   const [formLength, setFormLength] = useState('')
   const [formAnvisa, setFormAnvisa] = useState('')
-  const [formCollectionTag, setFormCollectionTag] = useState('')
   const [formEdition, setFormEdition] = useState('')
   const [formFinish, setFormFinish] = useState('')
   const [formWarranty, setFormWarranty] = useState('')
@@ -1061,7 +1059,6 @@ export default function ProductsPage() {
       setFormHeight(prod.height != null ? String(prod.height) : '')
       setFormLength(prod.length != null ? String(prod.length) : '')
       setFormAnvisa(prod.anvisa_registration || '')
-      setFormCollectionTag(prod.attributes?.collection_tag || '')
       setFormEdition(prod.attributes?.edition || '')
       setFormFinish(prod.attributes?.finish || '')
       setFormWarranty(prod.attributes?.warranty || '')
@@ -1105,7 +1102,6 @@ export default function ProductsPage() {
       setFormHeight('')
       setFormLength('')
       setFormAnvisa('')
-      setFormCollectionTag('')
       setFormEdition('')
       setFormFinish('')
       setFormWarranty('')
@@ -1259,7 +1255,6 @@ export default function ProductsPage() {
         anvisa_registration: formAnvisa.trim() || null,
         product_status: formProductStatus,
         attributes: {
-          ...(formCollectionTag.trim() ? { collection_tag: formCollectionTag.trim() } : {}),
           ...(formEdition.trim() ? { edition: formEdition.trim() } : {}),
           ...(formFinish.trim() ? { finish: formFinish.trim() } : {}),
           ...(formWarranty.trim() ? { warranty: formWarranty.trim() } : {})
@@ -2587,18 +2582,6 @@ export default function ProductsPage() {
                     Atributos & Conformidade do Produto
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div className="sm:col-span-2">
-                      <label className="block text-[10px] text-slate-400 dark:text-zinc-500 mb-1">
-                        Tag da Coleção / Campanha (liga o produto ao banner da vitrine)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Ex: Natal, Kits, Dia das Mães (use a mesma tag do banner)"
-                        value={formCollectionTag}
-                        onChange={(e) => setFormCollectionTag(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
-                      />
-                    </div>
                     <div>
                       <label className="block text-[10px] text-slate-400 dark:text-zinc-500 mb-1">Edição</label>
                       <input
