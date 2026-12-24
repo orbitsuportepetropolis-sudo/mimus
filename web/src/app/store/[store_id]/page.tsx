@@ -3074,25 +3074,48 @@ export default function StorefrontPage() {
                   <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">R$ {finalTotal.toFixed(2)}</span>
                 </div>
 
-                <button
-                  onClick={handleSendOrder}
-                  disabled={sendingOrder}
-                  className="w-full py-4 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/10 active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none"
-                >
-                  {sendingOrder ? (
+                {(() => {
+                  const needsShippingSelection =
+                    deliveryType === 'delivery' &&
+                    !isFreeShipping &&
+                    hasShippingCalculator &&
+                    !shippingFallbackToArrange &&
+                    !selectedShipping
+                  return (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" /> PROCESSANDO PEDIDO...
+                      {needsShippingSelection && (
+                        <p className="text-[11px] text-center font-semibold text-amber-600 dark:text-amber-400">
+                          {shippingOptions.length > 0
+                            ? 'Selecione uma opção de frete acima para liberar o pagamento.'
+                            : 'Informe seu CEP acima e escolha uma opção de frete para continuar.'}
+                        </p>
+                      )}
+                      <button
+                        onClick={handleSendOrder}
+                        disabled={sendingOrder || needsShippingSelection}
+                        className="w-full py-4 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/10 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-slate-400 dark:disabled:bg-zinc-700"
+                      >
+                        {sendingOrder ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" /> PROCESSANDO PEDIDO...
+                          </>
+                        ) : needsShippingSelection ? (
+                          <>
+                            <Truck className="w-4 h-4" /> SELECIONE O FRETE PARA CONTINUAR
+                          </>
+                        ) : storeCheckoutProvider !== 'whatsapp' ? (
+                          <>
+                            <CreditCard className="w-4 h-4" /> FINALIZAR E PAGAR AGORA <ArrowRight className="w-4 h-4" />
+                          </>
+                        ) : (
+                          <>
+                            <Phone className="w-4 h-4 fill-white" /> ENVIAR PEDIDO VIA WHATSAPP <ArrowRight className="w-4 h-4" />
+                          </>
+                        )}
+                      </button>
                     </>
-                  ) : storeCheckoutProvider !== 'whatsapp' ? (
-                    <>
-                      <CreditCard className="w-4 h-4" /> FINALIZAR E PAGAR AGORA <ArrowRight className="w-4 h-4" />
-                    </>
-                  ) : (
-                    <>
-                      <Phone className="w-4 h-4 fill-white" /> ENVIAR PEDIDO VIA WHATSAPP <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
+                  )
+                })()}
               </div>
             )}
 
