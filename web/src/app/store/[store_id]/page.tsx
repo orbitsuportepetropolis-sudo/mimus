@@ -30,9 +30,15 @@ import {
   Tag,
   Check,
   Copy,
-  ExternalLink
+  ExternalLink,
+  Play
 } from 'lucide-react'
 import { isCouponExpired } from '@/lib/coupons'
+import {
+  MarketingReel,
+  getYouTubeThumbnailUrl,
+  getYouTubeEmbedUrl
+} from '@/lib/youtube'
 import {
   ShippingQuoteOption,
   formatPostalCode,
@@ -118,6 +124,11 @@ export default function StorefrontPage() {
   const [banners, setBanners] = useState<Banner[]>([])
   const [activeBannerIndex, setActiveBannerIndex] = useState(0)
   const [marqueeText, setMarqueeText] = useState<string | null>(null)
+
+  // Marketing Reels (YouTube Shorts / Reels) States
+  const [marketingReels, setMarketingReels] = useState<MarketingReel[]>([])
+  const [marketingReelsTitle, setMarketingReelsTitle] = useState('Assista e Compre · Reels')
+  const [activeReelIndex, setActiveReelIndex] = useState<number | null>(null)
 
   // Products list
   const [products, setProducts] = useState<Product[]>([])
@@ -368,7 +379,7 @@ export default function StorefrontPage() {
 
       const firstQuery = await supabase
         .from('stores')
-        .select('name, logo_url, primary_color, accent_color, font_family, campaign_title, campaign_subtitle, campaign_cta, campaign_tag, campaign_banner_url, marquee_text, banners, company_name, cnpj, instagram, coupon_first_purchase_active, coupon_first_purchase_code, coupon_first_purchase_pct, origin_postal_code, free_shipping_active, free_shipping_min_value, checkout_provider')
+        .select('name, logo_url, primary_color, accent_color, font_family, campaign_title, campaign_subtitle, campaign_cta, campaign_tag, campaign_banner_url, marquee_text, banners, company_name, cnpj, instagram, coupon_first_purchase_active, coupon_first_purchase_code, coupon_first_purchase_pct, origin_postal_code, free_shipping_active, free_shipping_min_value, checkout_provider, marketing_reels, marketing_reels_title')
         .eq('id', storeId)
         .maybeSingle()
 
@@ -425,6 +436,12 @@ export default function StorefrontPage() {
         setStoreFreeShippingActive(!!store.free_shipping_active)
         setStoreFreeShippingMinValue(Number(store.free_shipping_min_value ?? 0))
         setStoreCheckoutProvider((store.checkout_provider as any) || 'whatsapp')
+        if (Array.isArray(store.marketing_reels)) {
+          setMarketingReels(store.marketing_reels as MarketingReel[])
+        }
+        if (store.marketing_reels_title) {
+          setMarketingReelsTitle(store.marketing_reels_title)
+        }
 
         // Parse banners array with fallback to legacy fields
         let loadedBanners: Banner[] = []
@@ -1979,6 +1996,90 @@ export default function StorefrontPage() {
           </div>
         )}
 
+        {/* Marketing Section: YouTube Shorts / Reels (Vertical 9:16 Shoppable Cards) */}
+        {marketingReels.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-zinc-800 pb-3">
+              <div>
+                <h2 className="text-lg md:text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight flex items-center gap-2">
+                  <Play className="w-5 h-5 text-[var(--primary-color)] fill-[var(--primary-color)]" />
+                  {marketingReelsTitle}
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">Toque em um vídeo para assistir em tela cheia</p>
+              </div>
+              <span className="text-[10px] font-black text-[var(--primary-color)] bg-[var(--primary-color)]/10 px-3 py-1 rounded-full uppercase tracking-wider">
+                SHORTS · REELS
+              </span>
+            </div>
+
+            <div className="flex items-stretch gap-4 overflow-x-auto pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-none">
+              {marketingReels.map((reel, idx) => {
+                const linkedProd = reel.product_id ? products.find((p) => p.id === reel.product_id) : null
+                const linkedPrice = linkedProd
+                  ? linkedProd.promotional_price && linkedProd.promotional_price > 0
+                    ? linkedProd.promotional_price
+                    : linkedProd.sale_price
+                  : null
+                return (
+                  <button
+                    key={reel.id}
+                    type="button"
+                    onClick={() => setActiveReelIndex(idx)}
+                    className="relative w-44 sm:w-52 aspect-[9/16] rounded-2xl overflow-hidden bg-neutral-950 flex-shrink-0 group shadow-md hover:shadow-xl transition-all text-left border border-slate-200/60 dark:border-zinc-800"
+                  >
+                    <img
+                      src={getYouTubeThumbnailUrl(reel.video_id)}
+                      alt={reel.title || 'Vídeo'}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/20" />
+
+                    {/* Play Badge */}
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div className="w-12 h-12 rounded-full bg-white/25 backdrop-blur-md border border-white/40 flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg">
+                        <Play className="w-5 h-5 text-white fill-white ml-0.5" />
+                      </div>
+                    </div>
+
+                    {/* Top Pill */}
+                    <span className="absolute top-3 left-3 px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-[9px] font-black uppercase tracking-wider text-white">
+                      REELS
+                    </span>
+
+                    {/* Bottom Info + Shoppable Product */}
+                    <div className="absolute bottom-3 inset-x-3 space-y-2">
+                      {reel.title && (
+                        <p className="text-xs font-extrabold text-white line-clamp-2 drop-shadow">
+                          {reel.title}
+                        </p>
+                      )}
+                      {linkedProd && linkedPrice !== null && (
+                        <div className="p-2 rounded-xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm flex items-center gap-2 shadow">
+                          {linkedProd.image_url && (
+                            <img
+                              src={linkedProd.image_url}
+                              alt={linkedProd.name}
+                              className="w-8 h-8 rounded-lg object-cover flex-shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[10px] font-bold text-slate-800 dark:text-zinc-100 truncate">
+                              {linkedProd.name}
+                            </p>
+                            <p className="text-[10px] font-black text-[var(--primary-color)]">
+                              R$ {linkedPrice.toFixed(2)}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
         {/* Regular Catalog Section */}
         <div id="products-catalog" className="space-y-6">
 
@@ -2340,6 +2441,111 @@ export default function StorefrontPage() {
           </div>
         </div>
       </footer>
+
+      {/* Vertical Reels / Shorts Video Player Modal */}
+      {activeReelIndex !== null && marketingReels[activeReelIndex] && (() => {
+        const currentReel = marketingReels[activeReelIndex]
+        const linkedProd = currentReel.product_id ? products.find((p) => p.id === currentReel.product_id) : null
+        const linkedPrice = linkedProd
+          ? linkedProd.promotional_price && linkedProd.promotional_price > 0
+            ? linkedProd.promotional_price
+            : linkedProd.sale_price
+          : null
+
+        return (
+          <div
+            onClick={() => setActiveReelIndex(null)}
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-[380px] flex flex-col gap-3"
+            >
+              {/* Top Close Bar */}
+              <div className="flex items-center justify-between text-white px-1">
+                <span className="text-xs font-extrabold truncate pr-4">
+                  {currentReel.title || `${storeName} · Reels`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveReelIndex(null)}
+                  className="p-2 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors"
+                  aria-label="Fechar vídeo"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* 9:16 YouTube Embed */}
+              <div className="relative w-full aspect-[9/16] rounded-3xl overflow-hidden bg-black shadow-2xl border border-white/15">
+                <iframe
+                  key={currentReel.video_id}
+                  src={getYouTubeEmbedUrl(currentReel.video_id)}
+                  title={currentReel.title || 'YouTube Reel'}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  className="w-full h-full border-0"
+                />
+
+                {marketingReels.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setActiveReelIndex((activeReelIndex - 1 + marketingReels.length) % marketingReels.length)}
+                      className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/55 hover:bg-black/80 text-white flex items-center justify-center"
+                      aria-label="Vídeo anterior"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveReelIndex((activeReelIndex + 1) % marketingReels.length)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/55 hover:bg-black/80 text-white flex items-center justify-center"
+                      aria-label="Próximo vídeo"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* Linked Shoppable Product Bar */}
+              {linkedProd && linkedPrice !== null && (
+                <div className="p-3 rounded-2xl bg-white dark:bg-zinc-900 flex items-center justify-between gap-3 shadow-xl">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {linkedProd.image_url && (
+                      <img
+                        src={linkedProd.image_url}
+                        alt={linkedProd.name}
+                        className="w-11 h-11 rounded-xl object-cover flex-shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        {linkedProd.name}
+                      </p>
+                      <p className="text-sm font-black text-[var(--primary-color)]">
+                        R$ {linkedPrice.toFixed(2)}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveReelIndex(null)
+                      openProductDetails(linkedProd)
+                    }}
+                    style={{ backgroundColor: accentColor }}
+                    className="px-4 py-2.5 rounded-xl text-white font-extrabold text-[11px] uppercase tracking-wider flex-shrink-0 hover:opacity-95"
+                  >
+                    Ver Produto
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Institutional Info Modal */}
       {infoModal && (

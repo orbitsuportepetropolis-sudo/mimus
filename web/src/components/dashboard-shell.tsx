@@ -26,7 +26,8 @@ import {
   MessageSquare,
   Loader2,
   Ticket,
-  ClipboardList
+  ClipboardList,
+  Megaphone
 } from 'lucide-react'
 import { hasProAccess } from '@/lib/permissions'
 
@@ -522,7 +523,8 @@ export default function DashboardShell({ children, profile, store, lowStockCount
     { name: 'Clientes', href: '/dashboard/customers', icon: Users },
     { name: 'Financeiro', href: '/dashboard/finance', icon: DollarSign },
     { name: 'Cupons', href: '/dashboard/coupons', icon: Ticket },
-    { name: 'Personalizar', href: '/dashboard/settings', icon: Settings },
+    { name: 'Marketing', href: '/dashboard/marketing', icon: Megaphone },
+    { name: 'Configurações', href: '/dashboard/settings', icon: Settings },
     { name: 'Equipe', href: '/dashboard/team', icon: Users },
     { name: 'Mensalidade', href: '/dashboard/billing', icon: CreditCard },
   ]

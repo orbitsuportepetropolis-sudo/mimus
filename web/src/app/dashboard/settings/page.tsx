@@ -431,15 +431,6 @@ interface BannerConfig {
           primary_color: primaryColor,
           accent_color: accentColor,
           font_family: fontFamily,
-          // Mirror first banner for backwards compatibility
-          campaign_title: firstBanner ? firstBanner.title : null,
-          campaign_subtitle: firstBanner ? firstBanner.subtitle : null,
-          campaign_cta: firstBanner ? firstBanner.cta : null,
-          campaign_tag: firstBanner ? firstBanner.tag : null,
-          campaign_banner_url: firstBanner ? firstBanner.banner_url : null,
-          // New banners array
-          banners: finalBannersToSave,
-          marquee_text: marqueeText || null,
           custom_domain: customDomain ? customDomain.trim().toLowerCase() : null,
           company_name: companyName || null,
           cnpj: cnpj || null,
@@ -575,10 +566,10 @@ interface BannerConfig {
       {/* Title */}
       <div>
         <h1 className="text-2xl font-extrabold text-slate-800 dark:text-white flex items-center gap-2">
-          <Palette className="w-6 h-6 text-rose-500" /> Personalizar Vitrine & Campanha
+          <Palette className="w-6 h-6 text-rose-500" /> Configurações da Loja
         </h1>
         <p className="text-sm text-slate-500 dark:text-zinc-400">
-          Personalize as cores, fontes, logotipo e configure uma campanha ativa para destacar na sua loja virtual.
+          Gerencie identidade visual, vitrine, domínio próprio, frete Melhor Envio e checkout online da sua loja.
         </p>
       </div>
 
@@ -787,149 +778,22 @@ interface BannerConfig {
             </div>
           </div>
 
-          {/* Card 2: Promotional Campaign */}
-          <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-100 dark:border-zinc-800/80 shadow-sm space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-50 dark:border-zinc-800/60 pb-2">
-              <h2 className="text-sm font-bold text-slate-700 dark:text-zinc-200 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-rose-500" /> Carrossel de Campanhas (Múltiplos Banners)
+          {/* Card 2: Redirect to Marketing Tab */}
+          <div className="bg-gradient-to-r from-rose-50 to-pink-50 dark:from-rose-950/20 dark:to-pink-950/20 p-5 rounded-2xl border border-rose-200/70 dark:border-rose-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="text-sm font-extrabold text-slate-800 dark:text-white flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-rose-500" /> Banners Hero & Vídeos Reels agora ficam em Marketing!
               </h2>
-              <span className="text-[10px] text-slate-450 dark:text-zinc-555 font-normal text-slate-400">Configure até 3 banners rotativos</span>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                Gerencie o carrossel de banners, a barra de anúncios e os vídeos do YouTube Shorts/Reels na nova aba dedicada.
+              </p>
             </div>
-
-            {/* Banner Tab Selector */}
-            <div className="flex items-center gap-1 bg-slate-50 dark:bg-zinc-950 p-1 rounded-xl w-fit border border-slate-100 dark:border-zinc-850">
-              {[0, 1, 2].map((idx) => {
-                const isActive = activeBannerIndex === idx
-                const banner = banners[idx]
-                const isConfigured = banner.title || banner.preview
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setActiveBannerIndex(idx)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-155 flex items-center gap-1.5 ${
-                      isActive
-                        ? 'bg-rose-600 text-white shadow-sm'
-                        : 'text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-100/50 dark:hover:bg-zinc-900'
-                    }`}
-                  >
-                    <span>Banner {idx + 1}</span>
-                    {isConfigured ? (
-                      <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : 'bg-emerald-500'}`} />
-                    ) : (
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-350 dark:bg-zinc-700" />
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-            
-            {activeBannerIndex > 0 && !isProUser ? (
-              <div className="p-6 bg-slate-50 dark:bg-zinc-950 rounded-xl border border-slate-200/50 dark:border-zinc-800 text-center space-y-3 mt-4 col-span-2">
-                <Sparkles className="w-8 h-8 text-rose-500 mx-auto animate-pulse" />
-                <h4 className="text-sm font-bold text-slate-800 dark:text-white">Banners Extras são Exclusivos do Plano Pro</h4>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
-                  No Plano Grátis você pode configurar 1 banner ativo para sua vitrine. Atualize para o Plano Pro para ativar o carrossel rotativo com até 3 banners!
-                </p>
-                <Link
-                  href="/dashboard/billing"
-                  className="inline-block px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition-all active:scale-[0.98]"
-                >
-                  Conhecer Plano Pro
-                </Link>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-semibold pt-2 w-full col-span-2">
-                <div className="col-span-2">
-                  <label className="block text-slate-400 dark:text-zinc-500 mb-1">Título da Campanha (Banner {activeBannerIndex + 1})</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Coleção Especial Outono/Inverno 🍂"
-                    value={banners[activeBannerIndex].title}
-                    onChange={(e) => handleBannerFieldChange('title', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                </div>
-
-                <div className="col-span-2">
-                  <label className="block text-slate-400 dark:text-zinc-500 mb-1">Subtítulo / Descrição da Campanha</label>
-                  <textarea
-                    rows={2}
-                    placeholder="Ex: Descubra cosméticos com até 30% OFF selecionados especialmente."
-                    value={banners[activeBannerIndex].subtitle}
-                    onChange={(e) => handleBannerFieldChange('subtitle', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 dark:text-zinc-500 mb-1">Texto do Botão (CTA)</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Ver Coleção"
-                    value={banners[activeBannerIndex].cta}
-                    onChange={(e) => handleBannerFieldChange('cta', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 dark:text-zinc-500 mb-1">Filtrar por Categoria / Tag</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Boca"
-                    value={banners[activeBannerIndex].tag}
-                    onChange={(e) => handleBannerFieldChange('tag', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                  <span className="text-[9px] text-slate-400 dark:text-zinc-550 mt-1 block font-normal">Filtra os produtos destacados que correspondem a este termo.</span>
-                </div>
-
-                <div className="col-span-2">
-                  <label className="block text-slate-400 dark:text-zinc-500 mb-1">Texto da Barra de Anúncios Superior (Rotativa)</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: ⚡ FRETE GRÁTIS EM COMPRAS ACIMA DE R$ 150 • 💳 PARCELE EM ATÉ 3X SEM JUROS"
-                    value={marqueeText}
-                    onChange={(e) => setMarqueeText(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                  <span className="text-[9px] text-slate-400 dark:text-zinc-550 mt-1 block font-normal">Escreva a mensagem promocional que ficará rolando no topo da sua vitrine.</span>
-                </div>
-
-                {/* Campaign Banner Upload */}
-                <div className="col-span-2 space-y-2 pt-2">
-                  <label className="block text-slate-400 dark:text-zinc-500">Banner de Fundo da Campanha (Hero - Banner {activeBannerIndex + 1})</label>
-                  <div className="flex flex-col md:flex-row items-center gap-4">
-                    <div className="w-full md:w-64 h-24 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 flex items-center justify-center overflow-hidden flex-shrink-0 relative">
-                      {banners[activeBannerIndex].preview ? (
-                        <img src={banners[activeBannerIndex].preview} alt={`Banner ${activeBannerIndex + 1} preview`} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="text-center p-2 text-slate-450 dark:text-zinc-650">
-                          <ImageIcon className="w-6 h-6 mx-auto mb-1 opacity-60" />
-                          <span className="text-[10px]">Sem banner (usará gradiente sólido)</span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <label className="flex items-center gap-2 px-3 py-2 border border-dashed border-slate-350 hover:border-rose-500 rounded-xl cursor-pointer text-[11px] font-bold hover:text-rose-500 transition-colors w-fit">
-                        <Upload className="w-3.5 h-3.5" /> Escolher Banner {activeBannerIndex + 1}
-                        <input type="file" accept="image/*" onChange={handleBannerFileChange} className="hidden" />
-                      </label>
-                      {banners[activeBannerIndex].preview && (
-                        <button 
-                          type="button" 
-                          onClick={handleRemoveBanner}
-                          className="text-[10px] text-rose-500 hover:underline text-left w-fit"
-                        >
-                          Remover Banner {activeBannerIndex + 1}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+            <Link
+              href="/dashboard/marketing"
+              className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 flex-shrink-0 w-fit shadow-sm"
+            >
+              Ir para Marketing <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
 
           {/* Card 3: Custom Domain */}
