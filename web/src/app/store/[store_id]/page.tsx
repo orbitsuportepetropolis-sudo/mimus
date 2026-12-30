@@ -105,6 +105,14 @@ export default function StorefrontPage() {
   const [fontFamily, setFontFamily] = useState('Inter')
   const [onlyOffers, setOnlyOffers] = useState(false)
   const [infoModal, setInfoModal] = useState<{ title: string; content: string } | null>(null)
+  const [isScrolled, setIsScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 40)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   // Campaign Banners States
   const [banners, setBanners] = useState<Banner[]>([])
@@ -1323,234 +1331,292 @@ export default function StorefrontPage() {
         }
       `}</style>
 
-      {/* Top Announcement Bar */}
-      <div className="bg-neutral-950 text-[10px] md:text-[11px] text-white py-2 px-4 uppercase tracking-widest font-semibold text-center overflow-hidden whitespace-nowrap border-b border-white/10">
-        <div className="inline-block animate-marquee">
-          {marqueeText ? (
-            <>
-              {marqueeText} &nbsp;&nbsp;•&nbsp;&nbsp; {marqueeText} &nbsp;&nbsp;•&nbsp;&nbsp; {marqueeText} &nbsp;&nbsp;•&nbsp;&nbsp; {marqueeText}
-            </>
-          ) : (
-            <>
-              {storeFreeShippingActive && storeFreeShippingMinValue > 0
-                ? `🚚 FRETE GRÁTIS ACIMA DE R$ ${storeFreeShippingMinValue.toFixed(2)}`
-                : storeFreeShippingActive
-                  ? '🚚 FRETE GRÁTIS PARA TODO O BRASIL'
-                  : '🚚 ENVIAMOS PARA TODO O BRASIL'}
-              &nbsp;&nbsp;•&nbsp;&nbsp; 💳 PARCELE EM ATÉ 3X SEM JUROS &nbsp;&nbsp;•&nbsp;&nbsp; ⚡ PAGAMENTO RÁPIDO NO PIX &nbsp;&nbsp;•&nbsp;&nbsp; 🛡️ COMPRA 100% SEGURA &nbsp;&nbsp;•&nbsp;&nbsp; 🌸 {storeName.toUpperCase()}
-              &nbsp;&nbsp;•&nbsp;&nbsp;
-              {storeFreeShippingActive && storeFreeShippingMinValue > 0
-                ? `🚚 FRETE GRÁTIS ACIMA DE R$ ${storeFreeShippingMinValue.toFixed(2)}`
-                : storeFreeShippingActive
-                  ? '🚚 FRETE GRÁTIS PARA TODO O BRASIL'
-                  : '🚚 ENVIAMOS PARA TODO O BRASIL'}
-              &nbsp;&nbsp;•&nbsp;&nbsp; 💳 PARCELE EM ATÉ 3X SEM JUROS &nbsp;&nbsp;•&nbsp;&nbsp; ⚡ PAGAMENTO RÁPIDO NO PIX &nbsp;&nbsp;•&nbsp;&nbsp; 🛡️ COMPRA 100% SEGURA
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Commercial E-commerce Header (Fikbella Style) */}
-      <header className="bg-white dark:bg-zinc-900 sticky top-0 z-40 border-b border-slate-200/80 dark:border-zinc-800 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
-          {/* Logo */}
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedCategory(null)
-              setOnlyOffers(false)
-              setSearch('')
-              window.scrollTo({ top: 0, behavior: 'smooth' })
-            }}
-            className="flex items-center gap-3 flex-shrink-0 text-left group"
-          >
-            {logoUrl ? (
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <img src={logoUrl} alt={storeName} className="h-9 sm:h-10 md:h-11 max-w-[110px] sm:max-w-[140px] object-contain flex-shrink-0" />
-                <div className="h-6 w-px bg-slate-200 dark:bg-zinc-800 flex-shrink-0" />
-                <h1 className="text-sm md:text-base font-black uppercase tracking-tight text-slate-900 dark:text-white leading-none truncate">
-                  {storeName}
-                </h1>
-              </div>
+      {/* Top Announcement Bar (shown at top only when there is no full-bleed Hero) */}
+      {banners.length === 0 && (
+        <div className="bg-neutral-950 text-[10px] md:text-[11px] text-white py-2 px-4 uppercase tracking-widest font-semibold text-center overflow-hidden whitespace-nowrap border-b border-white/10">
+          <div className="inline-block animate-marquee">
+            {marqueeText ? (
+              <>
+                {marqueeText} &nbsp;&nbsp;•&nbsp;&nbsp; {marqueeText} &nbsp;&nbsp;•&nbsp;&nbsp; {marqueeText} &nbsp;&nbsp;•&nbsp;&nbsp; {marqueeText}
+              </>
             ) : (
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-full bg-[var(--primary-color)] text-white font-extrabold text-sm flex items-center justify-center shadow-md">
-                  {storeName.slice(0, 2).toUpperCase()}
-                </div>
-                <h1 className="text-base md:text-lg font-black uppercase tracking-tight text-slate-900 dark:text-white leading-none">
-                  {storeName}
-                </h1>
-              </div>
+              <>
+                {storeFreeShippingActive && storeFreeShippingMinValue > 0
+                  ? `🚚 FRETE GRÁTIS ACIMA DE R$ ${storeFreeShippingMinValue.toFixed(2)}`
+                  : storeFreeShippingActive
+                    ? '🚚 FRETE GRÁTIS PARA TODO O BRASIL'
+                    : '🚚 ENVIAMOS PARA TODO O BRASIL'}
+                &nbsp;&nbsp;•&nbsp;&nbsp; 💳 PARCELE EM ATÉ 3X SEM JUROS &nbsp;&nbsp;•&nbsp;&nbsp; ⚡ PAGAMENTO RÁPIDO NO PIX &nbsp;&nbsp;•&nbsp;&nbsp; 🛡️ COMPRA 100% SEGURA &nbsp;&nbsp;•&nbsp;&nbsp; 🌸 {storeName.toUpperCase()}
+                &nbsp;&nbsp;•&nbsp;&nbsp;
+                {storeFreeShippingActive && storeFreeShippingMinValue > 0
+                  ? `🚚 FRETE GRÁTIS ACIMA DE R$ ${storeFreeShippingMinValue.toFixed(2)}`
+                  : storeFreeShippingActive
+                    ? '🚚 FRETE GRÁTIS PARA TODO O BRASIL'
+                    : '🚚 ENVIAMOS PARA TODO O BRASIL'}
+                &nbsp;&nbsp;•&nbsp;&nbsp; 💳 PARCELE EM ATÉ 3X SEM JUROS &nbsp;&nbsp;•&nbsp;&nbsp; ⚡ PAGAMENTO RÁPIDO NO PIX &nbsp;&nbsp;•&nbsp;&nbsp; 🛡️ COMPRA 100% SEGURA
+              </>
             )}
-          </button>
-
-          {/* Desktop Center Search Bar */}
-          <div className="hidden md:flex flex-1 max-w-xl relative">
-            <input
-              type="text"
-              placeholder="O que você está procurando hoje?"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
-                }
-              }}
-              className="w-full pl-4 pr-11 py-2.5 rounded-full border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] focus:bg-white dark:focus:bg-zinc-900 transition-all"
-            />
-            <button
-              type="button"
-              onClick={() => document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })}
-              className="absolute right-1.5 top-1.5 bottom-1.5 px-3 rounded-full bg-[var(--primary-color)] text-white flex items-center justify-center hover:opacity-90 transition-opacity"
-              aria-label="Buscar"
-            >
-              <Search className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Right Actions: Support + Cart */}
-          <div className="flex items-center gap-3 flex-shrink-0">
-            {whatsappNumber && (
-              <a
-                href={`https://wa.me/${whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá! Estou na loja ${storeName} e preciso de ajuda.`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden lg:flex items-center gap-2 text-xs text-slate-600 dark:text-zinc-300 hover:text-[var(--primary-color)] transition-colors pr-2 border-r border-slate-200 dark:border-zinc-800"
-              >
-                <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center">
-                  <Phone className="w-3.5 h-3.5 text-[var(--primary-color)]" />
-                </div>
-                <div className="leading-tight">
-                  <span className="block text-[10px] text-slate-400 font-medium">Atendimento</span>
-                  <span className="font-bold text-slate-800 dark:text-zinc-100">WhatsApp</span>
-                </div>
-              </a>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              className="flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-slate-100 hover:bg-slate-200/80 dark:bg-zinc-800 dark:hover:bg-zinc-700 transition-all active:scale-95"
-            >
-              <div className="relative">
-                <ShoppingBag className="w-5 h-5 text-slate-800 dark:text-zinc-100" />
-                {cartItemsCount > 0 && (
-                  <span className="absolute -top-2 -right-2 bg-[var(--primary-color)] text-white font-black text-[9px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center shadow">
-                    {cartItemsCount}
-                  </span>
-                )}
-              </div>
-              <div className="hidden sm:block text-left leading-tight">
-                <span className="block text-[9px] text-slate-400 uppercase font-bold tracking-wider">Sacola</span>
-                <span className="text-xs font-black text-slate-900 dark:text-white">
-                  R$ {cartTotal.toFixed(2)}
-                </span>
-              </div>
-            </button>
           </div>
         </div>
+      )}
 
-        {/* Mobile Search Bar */}
-        <div className="md:hidden px-4 pb-3">
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-slate-400" />
-            <input
-              type="text"
-              placeholder="O que você está procurando hoje?"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 rounded-full border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]"
-            />
-          </div>
-        </div>
-
-        {/* Horizontal Category Nav Bar (Fikbella Style) */}
-        <nav className="border-t border-slate-100 dark:border-zinc-800/80 bg-white dark:bg-zinc-900">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-6 overflow-x-auto scrollbar-none py-2.5 text-[11px] font-bold uppercase tracking-wider">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedCategory(null)
-                setOnlyOffers(false)
-                document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
-              }}
-              className={`whitespace-nowrap pb-0.5 border-b-2 transition-colors ${selectedCategory === null && !onlyOffers
-                ? 'border-[var(--primary-color)] text-[var(--primary-color)]'
-                : 'border-transparent text-slate-600 dark:text-zinc-300 hover:text-[var(--primary-color)]'
-                }`}
-            >
-              Todos
-            </button>
-            {hasAnyOffer && (
+      {/* Commercial E-commerce Header (Overlay over full-bleed Hero at top, solid white on scroll) */}
+      {(() => {
+        const hasHero = banners.length > 0
+        const overlayMode = hasHero && !isScrolled
+        return (
+          <header
+            className={`${hasHero ? 'fixed top-0 inset-x-0' : 'sticky top-0'} z-40 transition-all duration-300 ${
+              overlayMode
+                ? 'bg-gradient-to-b from-black/60 via-black/30 to-transparent text-white border-b border-white/10'
+                : 'bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800 shadow-sm text-slate-900 dark:text-white'
+            }`}
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+              {/* Logo */}
               <button
                 type="button"
                 onClick={() => {
                   setSelectedCategory(null)
-                  setOnlyOffers(true)
-                  document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
-                }}
-                className={`whitespace-nowrap pb-0.5 border-b-2 transition-colors flex items-center gap-1 ${onlyOffers
-                  ? 'border-[var(--primary-color)] text-[var(--primary-color)]'
-                  : 'border-transparent text-rose-600 dark:text-rose-400 hover:text-[var(--primary-color)]'
-                  }`}
-              >
-                🔥 Ofertas
-              </button>
-            )}
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
                   setOnlyOffers(false)
-                  setSelectedCategory(cat)
-                  document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
+                  setSearch('')
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
                 }}
-                className={`whitespace-nowrap pb-0.5 border-b-2 transition-colors ${selectedCategory === cat && !onlyOffers
-                  ? 'border-[var(--primary-color)] text-[var(--primary-color)]'
-                  : 'border-transparent text-slate-600 dark:text-zinc-300 hover:text-[var(--primary-color)]'
-                  }`}
+                className="flex items-center gap-3 flex-shrink-0 text-left group"
               >
-                {cat}
+                {logoUrl ? (
+                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <img
+                      src={logoUrl}
+                      alt={storeName}
+                      className="h-9 sm:h-10 md:h-11 max-w-[110px] sm:max-w-[140px] object-contain flex-shrink-0 rounded-lg"
+                    />
+                    <div className={`h-6 w-px flex-shrink-0 ${overlayMode ? 'bg-white/30' : 'bg-slate-200 dark:bg-zinc-800'}`} />
+                    <h1 className={`text-sm md:text-base font-black uppercase tracking-tight leading-none truncate ${
+                      overlayMode ? 'text-white drop-shadow-sm' : 'text-slate-900 dark:text-white'
+                    }`}>
+                      {storeName}
+                    </h1>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-full bg-[var(--primary-color)] text-white font-extrabold text-sm flex items-center justify-center shadow-md">
+                      {storeName.slice(0, 2).toUpperCase()}
+                    </div>
+                    <h1 className={`text-base md:text-lg font-black uppercase tracking-tight leading-none ${
+                      overlayMode ? 'text-white drop-shadow-sm' : 'text-slate-900 dark:text-white'
+                    }`}>
+                      {storeName}
+                    </h1>
+                  </div>
+                )}
               </button>
-            ))}
-          </div>
-        </nav>
-      </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-10">
+              {/* Desktop Center Search Bar */}
+              <div className="hidden md:flex flex-1 max-w-xl relative">
+                <input
+                  type="text"
+                  placeholder="O que você está procurando hoje?"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
+                    }
+                  }}
+                  className={`w-full pl-4 pr-11 py-2.5 rounded-full text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] transition-all ${
+                    overlayMode
+                      ? 'bg-white/90 text-slate-800 placeholder:text-slate-500 border border-white/40 backdrop-blur-md shadow-sm focus:bg-white'
+                      : 'border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-zinc-900'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="absolute right-1.5 top-1.5 bottom-1.5 px-3 rounded-full bg-[var(--primary-color)] text-white flex items-center justify-center hover:opacity-90 transition-opacity"
+                  aria-label="Buscar"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
+              </div>
 
-        {/* Campaign Banners Carousel */}
-        {banners.length > 0 && (
-          <div className="relative group overflow-hidden rounded-2xl md:rounded-3xl shadow-xl bg-neutral-900 min-h-[260px] md:min-h-[360px] flex flex-col justify-between">
-            <div className="relative flex-1 flex items-center min-h-[260px] md:min-h-[360px]">
-              {banners.map((banner, index) => {
-                const isActive = activeBannerIndex === index
-                return (
-                  <div
-                    key={index}
-                    style={{
-                      backgroundImage: banner.banner_url
-                        ? `linear-gradient(90deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.35) 60%, rgba(0,0,0,0.15) 100%), url(${banner.banner_url})`
-                        : `linear-gradient(110deg, var(--primary-color) 0%, #111111 100%)`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center',
+              {/* Right Actions: Support + Cart */}
+              <div className="flex items-center gap-3 flex-shrink-0">
+                {whatsappNumber && (
+                  <a
+                    href={`https://wa.me/${whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá! Estou na loja ${storeName} e preciso de ajuda.`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`hidden lg:flex items-center gap-2 text-xs transition-colors pr-2 border-r ${
+                      overlayMode
+                        ? 'text-white/95 hover:text-white border-white/25'
+                        : 'text-slate-600 dark:text-zinc-300 hover:text-[var(--primary-color)] border-slate-200 dark:border-zinc-800'
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                      overlayMode ? 'bg-white/20 backdrop-blur-sm' : 'bg-slate-100 dark:bg-zinc-800'
+                    }`}>
+                      <Phone className={`w-3.5 h-3.5 ${overlayMode ? 'text-white' : 'text-[var(--primary-color)]'}`} />
+                    </div>
+                    <div className="leading-tight">
+                      <span className={`block text-[10px] font-medium ${overlayMode ? 'text-white/75' : 'text-slate-400'}`}>Atendimento</span>
+                      <span className={`font-bold ${overlayMode ? 'text-white' : 'text-slate-800 dark:text-zinc-100'}`}>WhatsApp</span>
+                    </div>
+                  </a>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setCartOpen(true)}
+                  className={`flex items-center gap-2.5 px-3.5 py-2 rounded-full transition-all active:scale-95 ${
+                    overlayMode
+                      ? 'bg-white/20 hover:bg-white/30 text-white backdrop-blur-md border border-white/25'
+                      : 'bg-slate-100 hover:bg-slate-200/80 dark:bg-zinc-800 dark:hover:bg-zinc-700'
+                  }`}
+                >
+                  <div className="relative">
+                    <ShoppingBag className={`w-5 h-5 ${overlayMode ? 'text-white' : 'text-slate-800 dark:text-zinc-100'}`} />
+                    {cartItemsCount > 0 && (
+                      <span className="absolute -top-2 -right-2 bg-[var(--primary-color)] text-white font-black text-[9px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center shadow">
+                        {cartItemsCount}
+                      </span>
+                    )}
+                  </div>
+                  <div className="hidden sm:block text-left leading-tight">
+                    <span className={`block text-[9px] uppercase font-bold tracking-wider ${overlayMode ? 'text-white/80' : 'text-slate-400'}`}>Sacola</span>
+                    <span className={`text-xs font-black ${overlayMode ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
+                      R$ {cartTotal.toFixed(2)}
+                    </span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile Search Bar */}
+            <div className="md:hidden px-4 pb-2.5">
+              <div className="relative">
+                <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="O que você está procurando hoje?"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className={`w-full pl-10 pr-4 py-2 rounded-full text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] ${
+                    overlayMode
+                      ? 'bg-white/90 text-slate-800 border border-white/40 backdrop-blur-md shadow-sm'
+                      : 'border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-slate-800 dark:text-zinc-100'
+                  }`}
+                />
+              </div>
+            </div>
+
+            {/* Horizontal Category Nav Bar */}
+            <nav className={`border-t transition-colors ${
+              overlayMode
+                ? 'border-white/15 bg-black/15 backdrop-blur-xs'
+                : 'border-slate-100 dark:border-zinc-800/80 bg-white dark:bg-zinc-900'
+            }`}>
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-6 overflow-x-auto scrollbar-none py-2 text-[11px] font-bold uppercase tracking-wider">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(null)
+                    setOnlyOffers(false)
+                    document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
+                  }}
+                  className={`whitespace-nowrap pb-0.5 border-b-2 transition-colors ${
+                    selectedCategory === null && !onlyOffers
+                      ? overlayMode
+                        ? 'border-white text-white'
+                        : 'border-[var(--primary-color)] text-[var(--primary-color)]'
+                      : overlayMode
+                        ? 'border-transparent text-white/80 hover:text-white'
+                        : 'border-transparent text-slate-600 dark:text-zinc-300 hover:text-[var(--primary-color)]'
+                  }`}
+                >
+                  Todos
+                </button>
+                {hasAnyOffer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory(null)
+                      setOnlyOffers(true)
+                      document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
                     }}
-                    className={`absolute inset-0 w-full h-full p-6 md:p-14 flex items-center transition-all duration-700 ease-in-out ${isActive
+                    className={`whitespace-nowrap pb-0.5 border-b-2 transition-colors flex items-center gap-1 ${
+                      onlyOffers
+                        ? overlayMode
+                          ? 'border-white text-white'
+                          : 'border-[var(--primary-color)] text-[var(--primary-color)]'
+                        : overlayMode
+                          ? 'border-transparent text-pink-200 hover:text-white'
+                          : 'border-transparent text-rose-600 dark:text-rose-400 hover:text-[var(--primary-color)]'
+                    }`}
+                  >
+                    🔥 Ofertas
+                  </button>
+                )}
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setOnlyOffers(false)
+                      setSelectedCategory(cat)
+                      document.getElementById('products-catalog')?.scrollIntoView({ behavior: 'smooth' })
+                    }}
+                    className={`whitespace-nowrap pb-0.5 border-b-2 transition-colors ${
+                      selectedCategory === cat && !onlyOffers
+                        ? overlayMode
+                          ? 'border-white text-white'
+                          : 'border-[var(--primary-color)] text-[var(--primary-color)]'
+                        : overlayMode
+                          ? 'border-transparent text-white/85 hover:text-white'
+                          : 'border-transparent text-slate-600 dark:text-zinc-300 hover:text-[var(--primary-color)]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </nav>
+          </header>
+        )
+      })()}
+
+      {/* Full-Bleed Hero Banner extending all the way to the top edge */}
+      {banners.length > 0 && (
+        <section className="relative w-full overflow-hidden bg-neutral-900 min-h-[440px] md:min-h-[560px] flex flex-col justify-between">
+          <div className="relative flex-1 flex items-center min-h-[440px] md:min-h-[560px]">
+            {banners.map((banner, index) => {
+              const isActive = activeBannerIndex === index
+              return (
+                <div
+                  key={index}
+                  style={{
+                    backgroundImage: banner.banner_url
+                      ? `linear-gradient(90deg, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.28) 58%, rgba(0,0,0,0.12) 100%), url(${banner.banner_url})`
+                      : `linear-gradient(110deg, var(--primary-color) 0%, #111111 100%)`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                  }}
+                  className={`absolute inset-0 w-full h-full pt-36 md:pt-32 pb-12 px-4 sm:px-6 flex items-center transition-all duration-700 ease-in-out ${
+                    isActive
                       ? 'opacity-100 z-10 scale-100'
                       : 'opacity-0 z-0 scale-105 pointer-events-none'
-                      }`}
-                  >
+                  }`}
+                >
+                  <div className="max-w-7xl w-full mx-auto">
                     <div className="max-w-xl z-10 space-y-4 text-left">
                       <div className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-sm text-[10px] uppercase font-black tracking-widest px-3.5 py-1 rounded-full border border-white/15 text-white">
                         <Sparkles className="w-3 h-3" /> Coleção em Destaque
                       </div>
-                      <h2 className="text-2xl md:text-5xl font-black leading-tight tracking-tight text-white">
+                      <h2 className="text-3xl md:text-5xl font-black leading-tight tracking-tight text-white drop-shadow-sm">
                         {banner.title || storeName}
                       </h2>
                       {banner.subtitle && (
-                        <p className="text-xs md:text-base text-white/90 font-medium leading-relaxed max-w-md">
+                        <p className="text-xs md:text-base text-white/95 font-medium leading-relaxed max-w-md drop-shadow-sm">
                           {banner.subtitle}
                         </p>
                       )}
@@ -1566,44 +1632,78 @@ export default function StorefrontPage() {
                       </button>
                     </div>
                   </div>
-                )
-              })}
-            </div>
-
-            {banners.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setActiveBannerIndex((prev) => (prev - 1 + banners.length) % banners.length)}
-                  className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white items-center justify-center backdrop-blur-sm transition-all"
-                  aria-label="Banner anterior"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveBannerIndex((prev) => (prev + 1) % banners.length)}
-                  className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white items-center justify-center backdrop-blur-sm transition-all"
-                  aria-label="Próximo banner"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-                <div className="absolute bottom-5 left-0 right-0 z-20 flex justify-center gap-1.5">
-                  {banners.map((_, index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      onClick={() => setActiveBannerIndex(index)}
-                      className={`rounded-full transition-all duration-300 ${activeBannerIndex === index ? 'bg-white w-7 h-2' : 'bg-white/45 w-2 h-2 hover:bg-white/75'
-                        }`}
-                      aria-label={`Ir para slide ${index + 1}`}
-                    />
-                  ))}
                 </div>
+              )
+            })}
+          </div>
+
+          {banners.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveBannerIndex((prev) => (prev - 1 + banners.length) % banners.length)}
+                className="hidden md:flex absolute left-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/35 hover:bg-black/65 text-white items-center justify-center backdrop-blur-sm transition-all"
+                aria-label="Banner anterior"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveBannerIndex((prev) => (prev + 1) % banners.length)}
+                className="hidden md:flex absolute right-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/35 hover:bg-black/65 text-white items-center justify-center backdrop-blur-sm transition-all"
+                aria-label="Próximo banner"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+              <div className="absolute bottom-5 left-0 right-0 z-20 flex justify-center gap-1.5">
+                {banners.map((_, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    onClick={() => setActiveBannerIndex(index)}
+                    className={`rounded-full transition-all duration-300 ${
+                      activeBannerIndex === index ? 'bg-white w-7 h-2' : 'bg-white/45 w-2 h-2 hover:bg-white/75'
+                    }`}
+                    aria-label={`Ir para slide ${index + 1}`}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      {/* Announcement Ticker right below Full-Bleed Hero */}
+      {banners.length > 0 && (
+        <div className="bg-neutral-950 text-[10px] md:text-[11px] text-white py-2 px-4 uppercase tracking-widest font-semibold text-center overflow-hidden whitespace-nowrap border-b border-white/10">
+          <div className="inline-block animate-marquee">
+            {marqueeText ? (
+              <>
+                {marqueeText} &nbsp;&nbsp;•&nbsp;&nbsp; {marqueeText} &nbsp;&nbsp;•&nbsp;&nbsp; {marqueeText} &nbsp;&nbsp;•&nbsp;&nbsp; {marqueeText}
+              </>
+            ) : (
+              <>
+                {storeFreeShippingActive && storeFreeShippingMinValue > 0
+                  ? `🚚 FRETE GRÁTIS ACIMA DE R$ ${storeFreeShippingMinValue.toFixed(2)}`
+                  : storeFreeShippingActive
+                    ? '🚚 FRETE GRÁTIS PARA TODO O BRASIL'
+                    : '🚚 ENVIAMOS PARA TODO O BRASIL'}
+                &nbsp;&nbsp;•&nbsp;&nbsp; 💳 PARCELE EM ATÉ 3X SEM JUROS &nbsp;&nbsp;•&nbsp;&nbsp; ⚡ PAGAMENTO RÁPIDO NO PIX &nbsp;&nbsp;•&nbsp;&nbsp; 🛡️ COMPRA 100% SEGURA &nbsp;&nbsp;•&nbsp;&nbsp; 🌸 {storeName.toUpperCase()}
+                &nbsp;&nbsp;•&nbsp;&nbsp;
+                {storeFreeShippingActive && storeFreeShippingMinValue > 0
+                  ? `🚚 FRETE GRÁTIS ACIMA DE R$ ${storeFreeShippingMinValue.toFixed(2)}`
+                  : storeFreeShippingActive
+                    ? '🚚 FRETE GRÁTIS PARA TODO O BRASIL'
+                    : '🚚 ENVIAMOS PARA TODO O BRASIL'}
+                &nbsp;&nbsp;•&nbsp;&nbsp; 💳 PARCELE EM ATÉ 3X SEM JUROS &nbsp;&nbsp;•&nbsp;&nbsp; ⚡ PAGAMENTO RÁPIDO NO PIX &nbsp;&nbsp;•&nbsp;&nbsp; 🛡️ COMPRA 100% SEGURA
               </>
             )}
           </div>
-        )}
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-10">
 
         {/* E-commerce Benefits Strip (4 Columns) */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/70 dark:border-zinc-800 p-4 shadow-sm">
